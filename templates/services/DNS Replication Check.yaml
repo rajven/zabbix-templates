@@ -1,0 +1,420 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7f97d7470de94c12bf053a5e4bfbc4e9
+      name: Templates/Applications
+  templates:
+    - uuid: adde4790dec441518156977a801e2cd0
+      template: 'Template DNS Replication Check'
+      name: 'DNS Replication Check'
+      description: |
+        Проверка репликации DNS-записей между эталонным и проверяемым серверами.
+        Сравнивает текстовые ответы с двух DNS-серверов.
+        
+        Требует ExternalScript: check_dns_text_compare.sh
+        
+        Входные параметры:
+        - Эталонный DNS-сервер (макрос {$DNS.REPL.REF_SERVER})
+        - Проверяемый DNS-сервер (IP интерфейса хоста)
+        - Доменное имя (макрос {$DNS.REPL.DOMAIN})
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: 9a23e92d5ee4413fa79266448700ae46
+          name: 'DNS Replication: Raw JSON Data'
+          type: EXTERNAL
+          key: 'check_dns_text_compare.sh["{$DNS.REPL.REF_SERVER}", "{HOST.CONN}", "{$DNS.REPL.DOMAIN}", "{$DNS.REPL.TYPE}"]'
+          delay: 30m
+          history: '0'
+          value_type: TEXT
+          description: |
+            Сырой JSON от скрипта check_dns_text_compare.sh.
+            Эталон: {$DNS.REPL.REF_SERVER}
+            Проверяемый: {HOST.CONN}
+            Домен: {$DNS.REPL.DOMAIN}
+          timeout: 30s
+          triggers:
+            - uuid: 21b64fc0aa4e41dfa9a544eda7e0185a
+              expression: 'nodata(/Template DNS Replication Check/check_dns_text_compare.sh["{$DNS.REPL.REF_SERVER}", "{HOST.CONN}", "{$DNS.REPL.DOMAIN}", "{$DNS.REPL.TYPE}"],1h)=1'
+              name: 'DNS Replication: no data collected for 1 hour'
+              priority: WARNING
+              description: |
+                Скрипт check_dns_text_compare.sh не возвращает данные более 15 минут.
+                Проверьте:
+                - Наличие скрипта в /usr/lib/zabbix/externalscripts/
+                - Права выполнения
+                - Доступность DNS-серверов
+              manual_close: 'YES'
+        - uuid: ee350649c2554399aece2d0b2275c2b7
+          name: 'DNS Replication: Details'
+          type: DEPENDENT
+          key: dns.repl.details
+          history: 7d
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.details
+          master_item:
+            key: 'check_dns_text_compare.sh["{$DNS.REPL.REF_SERVER}", "{HOST.CONN}", "{$DNS.REPL.DOMAIN}", "{$DNS.REPL.TYPE}"]'
+        - uuid: fd7a5ade0eaa49499f59e6356a970df5
+          name: 'DNS Replication: Domain'
+          type: DEPENDENT
+          key: dns.repl.domain
+          history: 7d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.domain
+          master_item:
+            key: 'check_dns_text_compare.sh["{$DNS.REPL.REF_SERVER}", "{HOST.CONN}", "{$DNS.REPL.DOMAIN}", "{$DNS.REPL.TYPE}"]'
+        - uuid: 74721452a0d3421d89fc5118e8fd0d49
+          name: 'DNS Replication: Match'
+          type: DEPENDENT
+          key: dns.repl.match
+          history: 30d
+          value_type: FLOAT
+          trends: '0'
+          valuemap:
+            name: Boolean
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.match
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  if (value === 'true' || value === true) return 1;
+                  if (value === 'false' || value === false) return 0;
+                  return -1;
+          master_item:
+            key: 'check_dns_text_compare.sh["{$DNS.REPL.REF_SERVER}", "{HOST.CONN}", "{$DNS.REPL.DOMAIN}", "{$DNS.REPL.TYPE}"]'
+        - uuid: 74b825a658094da1b77bf0d72fe61c32
+          name: 'DNS Replication: Query Type'
+          type: DEPENDENT
+          key: dns.repl.query.type
+          history: 7d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.query_type
+          master_item:
+            key: 'check_dns_text_compare.sh["{$DNS.REPL.REF_SERVER}", "{HOST.CONN}", "{$DNS.REPL.DOMAIN}", "{$DNS.REPL.TYPE}"]'
+        - uuid: c29b5abe9d5c4690951dd9647d406af8
+          name: 'DNS Replication: Reference Normalized'
+          type: DEPENDENT
+          key: dns.repl.ref.normalized
+          history: 7d
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.ref_normalized
+          master_item:
+            key: 'check_dns_text_compare.sh["{$DNS.REPL.REF_SERVER}", "{HOST.CONN}", "{$DNS.REPL.DOMAIN}", "{$DNS.REPL.TYPE}"]'
+        - uuid: dac93f475bf14b4883f95c972a459c1f
+          name: 'DNS Replication: Reference Response'
+          type: DEPENDENT
+          key: dns.repl.ref.response
+          history: 7d
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.ref_response
+          master_item:
+            key: 'check_dns_text_compare.sh["{$DNS.REPL.REF_SERVER}", "{HOST.CONN}", "{$DNS.REPL.DOMAIN}", "{$DNS.REPL.TYPE}"]'
+        - uuid: 61fea48e26564340a495740780db7031
+          name: 'DNS Replication: Status'
+          type: DEPENDENT
+          key: dns.repl.status
+          history: 30d
+          trends: '0'
+          valuemap:
+            name: 'DNS Replication Status'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.status
+          master_item:
+            key: 'check_dns_text_compare.sh["{$DNS.REPL.REF_SERVER}", "{HOST.CONN}", "{$DNS.REPL.DOMAIN}", "{$DNS.REPL.TYPE}"]'
+          triggers:
+            - uuid: 31f3e14e33e94653a180042c97d0271d
+              expression: 'last(/Template DNS Replication Check/dns.repl.status)<>0'
+              name: 'DNS Replication: responses DO NOT MATCH'
+              priority: HIGH
+              description: |
+                DNS-ответы на эталонном и проверяемом серверах РАЗЛИЧАЮТСЯ!
+                Эталон: {$DNS.REPL.REF_SERVER}
+                Проверяемый: {HOST.CONN}
+                Домен: {$DNS.REPL.DOMAIN}
+              manual_close: 'YES'
+        - uuid: df60c367528b45239a82a231a8dc3de0
+          name: 'DNS Replication: Test Normalized'
+          type: DEPENDENT
+          key: dns.repl.test.normalized
+          history: 7d
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.test_normalized
+          master_item:
+            key: 'check_dns_text_compare.sh["{$DNS.REPL.REF_SERVER}", "{HOST.CONN}", "{$DNS.REPL.DOMAIN}", "{$DNS.REPL.TYPE}"]'
+        - uuid: 11b464d5a2e1418c80e330be4452ff99
+          name: 'DNS Replication: Test Response'
+          type: DEPENDENT
+          key: dns.repl.test.response
+          history: 7d
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.test_response
+          master_item:
+            key: 'check_dns_text_compare.sh["{$DNS.REPL.REF_SERVER}", "{HOST.CONN}", "{$DNS.REPL.DOMAIN}", "{$DNS.REPL.TYPE}"]'
+        - uuid: e218d76ad7934435b27ab671ace1c557
+          name: 'DNS Replication: Timestamp (Unix)'
+          type: DEPENDENT
+          key: dns.repl.timestamp
+          history: 30d
+          description: 'Unix-timestamp, извлечённый из DNS-записи (через JS preprocessing)'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.ref_normalized
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var m = value.match(/(\d{10})/);
+                  return m ? parseInt(m[1]) : 0;
+          master_item:
+            key: 'check_dns_text_compare.sh["{$DNS.REPL.REF_SERVER}", "{HOST.CONN}", "{$DNS.REPL.DOMAIN}", "{$DNS.REPL.TYPE}"]'
+        - uuid: 4441f83bf14e4d5685ae858329b8ab16
+          name: 'DNS Replication: Timestamp Age'
+          type: CALCULATED
+          key: dns.repl.timestamp.age
+          delay: 5m
+          history: 30d
+          value_type: FLOAT
+          units: s
+          params: '(last(//dns.repl.timestamp) > 0) * (now() - last(//dns.repl.timestamp))'
+          description: |
+            Возраст unix-timestamp в DNS-записи (в секундах).
+            Вычисляется как now() - timestamp. Если timestamp=0 (не найден), результат = 0.
+        - uuid: c2d95d62e3f14c2ba5745b07f19566df
+          name: 'DNS Replication: Timestamp (Human Readable)'
+          type: DEPENDENT
+          key: dns.repl.timestamp.human
+          history: 7d
+          value_type: CHAR
+          description: 'Unix-timestamp в читаемом формате YYYY-MM-DD HH:MM:SS'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.ref_normalized
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var m = value.match(/(\d{10})/);
+                  if (!m) return 'N/A';
+                  var ts = parseInt(m[1]);
+                  var d = new Date(ts * 1000);
+                  var pad = function(n) { return n < 10 ? '0' + n : n; };
+                  return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+          master_item:
+            key: 'check_dns_text_compare.sh["{$DNS.REPL.REF_SERVER}", "{HOST.CONN}", "{$DNS.REPL.DOMAIN}", "{$DNS.REPL.TYPE}"]'
+      tags:
+        - tag: service
+          value: dns
+        - tag: target
+          value: dns-replication
+      macros:
+        - macro: '{$DNS.REPL.DOMAIN}'
+          description: 'Доменное имя для проверки репликации. Обычно содержит TXT-запись с unix-timestamp, обновляемую периодически.'
+        - macro: '{$DNS.REPL.REF_SERVER}'
+          description: 'Эталонный DNS-сервер для сравнения (IP или hostname)'
+        - macro: '{$DNS.REPL.TIMESTAMP.MAX_AGE}'
+          value: '7200'
+          description: 'Максимально допустимый возраст unix-timestamp в записи (в секундах). По умолчанию: 1 час.'
+        - macro: '{$DNS.REPL.TYPE}'
+          value: TXT
+          description: 'Тип DNS-записи для проверки (TXT, PTR, CNAME, A, AAAA и т.д.)'
+      dashboards:
+        - uuid: 3cd232d651e04ed48b62bfd7b1970c0f
+          name: 'DNS Replication Status'
+          pages:
+            - widgets:
+                - type: item
+                  name: 'Replication Status'
+                  width: '12'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: description
+                      value: '{$DNS.REPL.DOMAIN}'
+                    - type: INTEGER
+                      name: desc_size
+                      value: '20'
+                    - type: INTEGER
+                      name: desc_v_pos
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Template DNS Replication Check'
+                        key: dns.repl.status
+                    - type: INTEGER
+                      name: show.0
+                      value: '1'
+                    - type: INTEGER
+                      name: show.1
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 3BC97D
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: E65660
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: item
+                  name: 'Timestamp Age'
+                  x: '12'
+                  width: '12'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: description
+                      value: 'Age (seconds)'
+                    - type: INTEGER
+                      name: desc_size
+                      value: '20'
+                    - type: INTEGER
+                      name: desc_v_pos
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Template DNS Replication Check'
+                        key: dns.repl.timestamp.age
+                    - type: INTEGER
+                      name: show.0
+                      value: '1'
+                    - type: INTEGER
+                      name: show.1
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 3BC97D
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: FCCB1D
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '1800'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: E65660
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '3600'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '1'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: item
+                  name: 'Last Timestamp'
+                  x: '24'
+                  width: '12'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: description
+                      value: Timestamp
+                    - type: INTEGER
+                      name: desc_size
+                      value: '20'
+                    - type: INTEGER
+                      name: desc_v_pos
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Template DNS Replication Check'
+                        key: dns.repl.timestamp.human
+                    - type: INTEGER
+                      name: show.0
+                      value: '1'
+                    - type: INTEGER
+                      name: show.1
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+      valuemaps:
+        - uuid: 8a5c47a3e9e24990b137625407840032
+          name: Boolean
+          mappings:
+            - value: '1'
+              newvalue: 'Yes'
+            - value: '0'
+              newvalue: 'No'
+            - value: '-1'
+              newvalue: N/A
+        - uuid: 6bc4954ca61f4036b095638c419bb5b5
+          name: 'DNS Replication Status'
+          mappings:
+            - value: '0'
+              newvalue: 'OK (match)'
+            - value: '2'
+              newvalue: 'CRITICAL (mismatch)'
+            - value: '3'
+              newvalue: 'UNKNOWN (error)'
+  triggers:
+    - uuid: 09cdd7d7127042c0a773314400361dcc
+      expression: 'last(/Template DNS Replication Check/dns.repl.timestamp.age) > {$DNS.REPL.TIMESTAMP.MAX_AGE} and last(/Template DNS Replication Check/dns.repl.timestamp) > 0'
+      name: 'DNS Replication: timestamp is TOO OLD (> {$DNS.REPL.TIMESTAMP.MAX_AGE}s)'
+      priority: WARNING
+      description: |
+        Unix-timestamp в DNS-записи устарел более чем на {$DNS.REPL.TIMESTAMP.MAX_AGE} секунд.
+        Текущий возраст: {ITEM.VALUE} секунд
+      manual_close: 'YES'

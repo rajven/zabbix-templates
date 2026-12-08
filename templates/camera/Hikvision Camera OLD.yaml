@@ -1,0 +1,509 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 222a4e2f5bcf4bee9335ff27060d500f
+      name: Templates/Hardware
+  templates:
+    - uuid: 2a2a5707f6d544a3857b69bac7a83530
+      template: 'Template Hikvision Camera OLD'
+      name: 'Hikvision Camera OLD'
+      description: |
+        Мониторинг СТАРЫХ IP-камер Hikvision (прошивки 5.4.x и ранее,
+        например DS-2CD2942F build 170208), которые поддерживают ТОЛЬКО
+        HIK-DEVICE-MIB (enterprise 39165).
+        
+        ВНИМАНИЕ: такие камеры имеют ограниченный MIB-view — стандартные
+        OID (sysUpTime, sysDescr, ifTable) НЕДОСТУПНЫ.
+        
+        Детектирование перезагрузки:
+        - Через sysTime (39165.1.19.0) — при ребуте время откатывается назад
+        - Дополнительный триггер на недоступность SNMP
+      groups:
+        - name: Templates/Hardware
+      items:
+        - uuid: 2d4a760b692c4acfab13bf56bb4da005
+          name: 'Hikvision OLD: CPU Usage %'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.7.0
+          key: hik.old.cpu.percent
+          delay: 3m
+          history: 30d
+          value_type: FLOAT
+          units: '%'
+          description: 'Загрузка CPU (ответ вида "18 PERCENT")'
+          preprocessing:
+            - type: REGEX
+              parameters:
+                - (\d+)
+                - \1
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '0'
+          triggers:
+            - uuid: 36a7a88793fd4e82b6fbccd6078f32a2
+              expression: 'avg(/Template Hikvision Camera OLD/hik.old.cpu.percent,10m)>{$HIK.OLD.CPU.MAX}'
+              name: 'Hikvision OLD: High CPU usage (> {$HIK.OLD.CPU.MAX}% for 10m)'
+              priority: WARNING
+              description: 'Высокая загрузка CPU камеры.'
+              manual_close: 'YES'
+        - uuid: e07c6517442645e5b20d8616a92f26ba
+          name: 'Hikvision OLD: Device ID'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.5.0
+          key: hik.old.device.id
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Кодовое имя устройства (deviceID)'
+        - uuid: 9eec3de3e0cd4406b0462dd0a3771d97
+          name: 'Hikvision OLD: Device Model'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.1.0
+          key: hik.old.device.model
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Модель устройства (deviceType)'
+        - uuid: c54b0699385442ef8a297b50f3010e50
+          name: 'Hikvision OLD: Disk Usage %'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.9.0
+          key: hik.old.disk.percent
+          delay: 5m
+          history: 30d
+          value_type: FLOAT
+          units: '%'
+          description: 'Использование диска (ответ вида "0 PERCENT")'
+          preprocessing:
+            - type: REGEX
+              parameters:
+                - (\d+)
+                - \1
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '0'
+          triggers:
+            - uuid: ac2bb690db8947bdba51aa3f7c8de331
+              expression: 'last(/Template Hikvision Camera OLD/hik.old.disk.percent)>{$HIK.OLD.DISK.MAX}'
+              name: 'Hikvision OLD: Disk usage is high (> {$HIK.OLD.DISK.MAX}%)'
+              priority: WARNING
+              description: 'Дисковое пространство почти заполнено.'
+              manual_close: 'YES'
+        - uuid: d27ec34ace8a406cb4f5f1ab73d32971
+          name: 'Hikvision OLD: Disk Size'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.8.0
+          key: hik.old.disk.size
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Размер диска (diskSize), например "0.0 GB"'
+        - uuid: 3a81d3bc06b940fc826c1d6c7a43b2c2
+          name: 'Hikvision OLD: Hardware Version'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.2.0
+          key: hik.old.hardware.version
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Версия аппаратного обеспечения (hardwVersion)'
+        - uuid: 1591ac36d5d244f288edf2d2caaf4693
+          name: 'Hikvision OLD: Local Storage Support'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.27.0
+          key: hik.old.local.storage
+          delay: 1h
+          history: 30d
+          description: 'Поддержка локального хранилища (localStorage)'
+          valuemap:
+            name: 'Boolean (Yes/No)'
+        - uuid: 5ed8fe09327243019700ca24715629a8
+          name: 'Hikvision OLD: MAC Address'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.4.0
+          key: hik.old.mac.addr
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'MAC-адрес устройства (macAddr)'
+          triggers:
+            - uuid: 9ba81fc23fb34c6a9e8aac457f906c86
+              expression: 'last(/Template Hikvision Camera OLD/hik.old.mac.addr,#1)<>last(/Template Hikvision Camera OLD/hik.old.mac.addr,#2) and length(last(/Template Hikvision Camera OLD/hik.old.mac.addr))>0'
+              name: 'Hikvision OLD: MAC address changed'
+              priority: INFO
+              description: 'MAC-адрес камеры изменился. Возможна замена оборудования.'
+              manual_close: 'YES'
+        - uuid: 435e3ebb01d0406db8548fc6eaea78d4
+          name: 'Hikvision OLD: Manufacturer'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.6.0
+          key: hik.old.manufacturer
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Производитель (manufacturer)'
+        - uuid: 9ca52a627083485587e81ed687dd8ded
+          name: 'Hikvision OLD: Memory Size'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.10.0
+          key: hik.old.mem.size
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Объём памяти (memSize), например "256 MB"'
+        - uuid: 7c2357eb924743a6a9e2edad5a57f3e6
+          name: 'Hikvision OLD: Memory Used %'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.11.0
+          key: hik.old.mem.used.percent
+          delay: 5m
+          history: 30d
+          value_type: FLOAT
+          units: '%'
+          description: 'Использование памяти (ответ вида "89 PERCENT")'
+          preprocessing:
+            - type: REGEX
+              parameters:
+                - (\d+)
+                - \1
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '0'
+          triggers:
+            - uuid: 1d00924bb2834eab90b27d98f2a5721b
+              expression: 'avg(/Template Hikvision Camera OLD/hik.old.mem.used.percent,10m)>{$HIK.OLD.MEMORY.MAX}'
+              name: 'Hikvision OLD: High memory usage (> {$HIK.OLD.MEMORY.MAX}% for 10m)'
+              priority: WARNING
+              description: 'Высокое использование памяти камеры.'
+              manual_close: 'YES'
+        - uuid: 0a583c70fdfb4de6807c805d6de2a775
+          name: 'Hikvision OLD: Restart Device Support'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.12.0
+          key: hik.old.restart.support
+          delay: 1h
+          history: 30d
+          description: 'Поддержка перезагрузки через SNMP (restartDev)'
+          valuemap:
+            name: 'Boolean (Yes/No)'
+        - uuid: ff201e58fbe84bdb9bab3c22f01bdc56
+          name: 'Hikvision OLD: Software Version'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.3.0
+          key: hik.old.software.version
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Версия прошивки (softwVersion)'
+          triggers:
+            - uuid: a5644378d147420181c79bba9dc6663b
+              expression: 'last(/Template Hikvision Camera OLD/hik.old.software.version,#1)<>last(/Template Hikvision Camera OLD/hik.old.software.version,#2) and length(last(/Template Hikvision Camera OLD/hik.old.software.version))>0'
+              name: 'Hikvision OLD: Firmware version changed'
+              priority: INFO
+              description: 'Версия прошивки изменилась (возможно обновление).'
+              manual_close: 'YES'
+        - uuid: 197eda26b5cf41e98f3976151c9a636e
+          name: 'Hikvision OLD: System Time change (reboot detector)'
+          type: CALCULATED
+          key: hik.old.systime.change
+          history: 30d
+          value_type: FLOAT
+          units: s
+          params: change(//hik.old.systime.unix)
+          description: |
+            Изменение системного времени между двумя последовательными опросами.
+            - Отрицательное (< -60) — время ОТКАТИЛОСЬ назад → ребут
+            - Резко положительное (> 600) — время скакнуло вперёд → NTP/сбой
+          triggers:
+            - uuid: 0fa2f0c4ec754c1fb1d38fe585cf99eb
+              expression: 'last(/Template Hikvision Camera OLD/hik.old.systime.change)<-60'
+              name: 'Hikvision OLD: REBOOT DETECTED (time rolled back)'
+              priority: HIGH
+              description: |
+                Системное время камеры ОТКАТИЛОСЬ НАЗАД более чем на 60 секунд.
+                Это верный признак перезагрузки устройства.
+              manual_close: 'YES'
+            - uuid: 56bc454389094609870ed338bd4087ec
+              expression: 'last(/Template Hikvision Camera OLD/hik.old.systime.change)>600'
+              name: 'Hikvision OLD: System time jumped forward (>10 min)'
+              priority: INFO
+              description: |
+                Системное время скакнуло вперёд более чем на 10 минут.
+                Возможно: NTP-корректировка, ручная настройка, сбой часов.
+              manual_close: 'YES'
+        - uuid: 7bda8a2520164ccb943a66514d38c98a
+          name: 'Hikvision OLD: System Time (readable)'
+          type: DEPENDENT
+          key: hik.old.systime.human
+          history: 7d
+          value_type: CHAR
+          description: 'Системное время камеры в читаемом формате'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var m = value.match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/);
+                  if (!m) return 'N/A';
+                  var d = new Date(parseInt(m[1]), parseInt(m[2])-1, parseInt(m[3]), parseInt(m[4]), parseInt(m[5]), parseInt(m[6]));
+                  if (isNaN(d.getTime())) return 'N/A: ' + value;
+                  var pad = function(n) { return n < 10 ? '0' + n : n; };
+                  return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+          master_item:
+            key: hik.old.systime.raw
+        - uuid: b10bff82bd724882b602bf6097c2b367
+          name: 'Hikvision OLD: System Time (raw)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.19.0
+          key: hik.old.systime.raw
+          history: 7d
+          value_type: CHAR
+          description: |
+            Сырая строка системного времени (например "2026-08-26 21:40:23").
+            Опрашивается каждую минуту — главный индикатор доступности
+            камеры и источник для детектирования ребута.
+          triggers:
+            - uuid: 0f7af39498694628974ad6f08241b973
+              expression: 'nodata(/Template Hikvision Camera OLD/hik.old.systime.raw,5m)=1'
+              name: 'Hikvision OLD: SNMP data not received for 5m'
+              priority: WARNING
+              description: |
+                Камера не отвечает по SNMP в течение 5 минут.
+                Проверьте: доступность сети, питание камеры, настройки community.
+              manual_close: 'YES'
+        - uuid: 79b2108eafad4cfca515d401c2d584fc
+          name: 'Hikvision OLD: System Time (unix timestamp)'
+          type: DEPENDENT
+          key: hik.old.systime.unix
+          history: 30d
+          units: unixtime
+          description: |
+            Системное время камеры в unix timestamp.
+            Извлекается из hik.old.systime.raw через JavaScript preprocessing.
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var m = value.match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/);
+                  if (!m) return 0;
+                  var d = new Date(
+                    parseInt(m[1]),
+                    parseInt(m[2]) - 1,
+                    parseInt(m[3]),
+                    parseInt(m[4]),
+                    parseInt(m[5]),
+                    parseInt(m[6])
+                  );
+                  var ts = Math.floor(d.getTime() / 1000);
+                  return isNaN(ts) ? 0 : ts;
+          master_item:
+            key: hik.old.systime.raw
+        - uuid: 4f2653c6f9d44df79cc188f7fd81ea6d
+          name: 'Hikvision OLD: Video Encode Type'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.21.0
+          key: hik.old.video.encode
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Тип видеокодирования (videoEncode)'
+        - uuid: 179ab5b4e8b94f36a71bfc7a77fd810d
+          name: 'Hikvision OLD: Video Input Channels'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.20.0
+          key: hik.old.video.in.channels
+          delay: 1h
+          history: 30d
+          description: 'Количество каналов видеовхода (videoInChanNum)'
+        - uuid: 81922534dc92486da04d996e3a210722
+          name: 'Hikvision OLD: Video Network Transmission'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.22.0
+          key: hik.old.video.nettrans
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Тип видео при сетевой передаче (videoNetTrans)'
+        - uuid: 0aafac6499a84d75a07afac597275d44
+          name: 'Hikvision OLD: Video Output Count'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.25.0
+          key: hik.old.video.out.count
+          delay: 1h
+          history: 30d
+          description: 'Количество видеовыходов (videoOutNum)'
+      tags:
+        - tag: class
+          value: camera
+        - tag: device-type
+          value: ip-cam
+        - tag: target
+          value: hikvision
+      macros:
+        - macro: '{$HIK.OLD.CPU.MAX}'
+          value: '90'
+          description: 'Максимальная загрузка CPU (%)'
+        - macro: '{$HIK.OLD.DISK.MAX}'
+          value: '90'
+          description: 'Максимальное использование диска (%)'
+        - macro: '{$HIK.OLD.MEMORY.MAX}'
+          value: '90'
+          description: 'Максимальное использование памяти (%)'
+      dashboards:
+        - uuid: 90863fcf81934bc5b650d93e3bc1bf6f
+          name: 'Hikvision OLD Camera Status'
+          pages:
+            - widgets:
+                - type: item
+                  name: 'Reboot detector'
+                  width: '8'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: description
+                      value: 'Time change (s)'
+                    - type: INTEGER
+                      name: desc_size
+                      value: '20'
+                    - type: INTEGER
+                      name: desc_v_pos
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Template Hikvision Camera OLD'
+                        key: hik.old.systime.change
+                    - type: INTEGER
+                      name: show.0
+                      value: '1'
+                    - type: INTEGER
+                      name: show.1
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '1'
+                    - type: INTEGER
+                      name: value_size
+                      value: '30'
+                - type: item
+                  name: 'CPU Usage'
+                  x: '8'
+                  width: '8'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: description
+                      value: 'CPU %'
+                    - type: INTEGER
+                      name: desc_size
+                      value: '20'
+                    - type: INTEGER
+                      name: desc_v_pos
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Template Hikvision Camera OLD'
+                        key: hik.old.cpu.percent
+                    - type: INTEGER
+                      name: show.0
+                      value: '1'
+                    - type: INTEGER
+                      name: show.1
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 3BC97D
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: FCCB1D
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '70'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: E65660
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '90'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '1'
+                    - type: INTEGER
+                      name: value_size
+                      value: '30'
+                - type: item
+                  name: 'Memory Used'
+                  x: '16'
+                  width: '8'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: description
+                      value: 'Memory %'
+                    - type: INTEGER
+                      name: desc_size
+                      value: '20'
+                    - type: INTEGER
+                      name: desc_v_pos
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Template Hikvision Camera OLD'
+                        key: hik.old.mem.used.percent
+                    - type: INTEGER
+                      name: show.0
+                      value: '1'
+                    - type: INTEGER
+                      name: show.1
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 3BC97D
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: FCCB1D
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '75'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: E65660
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '90'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '1'
+                    - type: INTEGER
+                      name: value_size
+                      value: '30'
+      valuemaps:
+        - uuid: 36fe2a896f444517aaa204ef903d2d0d
+          name: 'Boolean (Yes/No)'
+          mappings:
+            - value: '0'
+              newvalue: 'No'
+            - value: '1'
+              newvalue: 'Yes'

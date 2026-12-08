@@ -1,0 +1,140 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7f97d7470de94c12bf053a5e4bfbc4e9
+      name: Templates/Applications
+  templates:
+    - uuid: 0ca8f0c09cc34d11b9bd3fea3d4dbc37
+      template: 'ICMP Nagios ping'
+      name: 'ICMP Nagios ping'
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: fe56b28efcb441f497aafc754d667f9f
+          name: 'ICMP check'
+          type: EXTERNAL
+          key: 'check_icmp_parser.sh["{$HOST.CONN}",{$ICMP.NAGIOS.PACKETS}]'
+          value_type: TEXT
+        - uuid: 6b983d8dd86b4d4fb2233d9ad6b18b1a
+          name: 'ICMP ping'
+          type: DEPENDENT
+          key: icmpping
+          valuemap:
+            name: 'Service status'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.status
+          master_item:
+            key: 'check_icmp_parser.sh["{$HOST.CONN}",{$ICMP.NAGIOS.PACKETS}]'
+          triggers:
+            - uuid: ffbd014b9fab4a82a82f9a3937090a45
+              expression: 'min(/ICMP Nagios ping/icmpping,3m)<>0'
+              name: 'ICMP Ping: Unavailable by ICMP ping'
+              priority: HIGH
+        - uuid: c7c2f8b07fb94ce3b1668ed0668ff268
+          name: 'ICMP loss'
+          type: DEPENDENT
+          key: icmppingloss
+          value_type: FLOAT
+          units: '%'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.packet_loss_percent
+          master_item:
+            key: 'check_icmp_parser.sh["{$HOST.CONN}",{$ICMP.NAGIOS.PACKETS}]'
+          triggers:
+            - uuid: 77a1fb02ffc249da9799b16d46b36af1
+              expression: 'min(/ICMP Nagios ping/icmppingloss,3m)>{$ICMP.NAGIOS.MAX_LOSS}'
+              name: 'ICMP Ping: High ICMP ping loss'
+              priority: WARNING
+        - uuid: de7fc09b02c642aba08a120338801f14
+          name: 'ICMP response time'
+          type: DEPENDENT
+          key: icmppingsec
+          value_type: FLOAT
+          units: ms
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.rta_ms
+          master_item:
+            key: 'check_icmp_parser.sh["{$HOST.CONN}",{$ICMP.NAGIOS.PACKETS}]'
+          triggers:
+            - uuid: 522bf75079e442b1ac62025c3f688f51
+              expression: 'min(/ICMP Nagios ping/icmppingsec,3m)>{$ICMP.NAGIOS.MAX_RTA}'
+              name: 'ICMP Ping: High ICMP ping response time'
+              priority: WARNING
+      tags:
+        - tag: probe
+          value: icmp
+      macros:
+        - macro: '{$ICMP.NAGIOS.MAX_LOSS}'
+          value: '20'
+        - macro: '{$ICMP.NAGIOS.MAX_RTA}'
+          value: '50'
+        - macro: '{$ICMP.NAGIOS.PACKETS}'
+          value: '5'
+      dashboards:
+        - uuid: b6e009ccad6f4d21b980aceea38199d9
+          name: 'Host alive'
+          pages:
+            - widgets:
+                - type: svggraph
+                  name: ICMP
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '2'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'ICMP packet loss'
+                    - type: INTEGER
+                      name: ds.1.axisy
+                      value: '1'
+                    - type: STRING
+                      name: ds.1.color
+                      value: 66BB6A
+                    - type: STRING
+                      name: ds.1.items.0
+                      value: 'ICMP RTA'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '10'
+                    - type: INTEGER
+                      name: legend_lines_mode
+                      value: '1'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: reference
+                      value: TUNYJ
+      valuemaps:
+        - uuid: 1a121b1a6c2a4431bba7552f4b806bc7
+          name: 'Service status'
+          mappings:
+            - value: '0'
+              newvalue: UP
+            - value: '1'
+              newvalue: WARNING
+            - value: '2'
+              newvalue: DOWN
+  graphs:
+    - uuid: 03c5c1960ca7462c8a3ef49482a336e2
+      name: 'ICMP availability'
+      graph_items:
+        - color: 1A7C11
+          calc_fnc: ALL
+          item:
+            host: 'ICMP Nagios ping'
+            key: icmppingsec
+        - sortorder: '1'
+          color: F44336
+          calc_fnc: ALL
+          item:
+            host: 'ICMP Nagios ping'
+            key: icmppingloss

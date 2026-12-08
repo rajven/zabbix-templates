@@ -1,0 +1,258 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 25cdb64fa382442db7cbc081eb951351
+      name: Templates/Modules
+  templates:
+    - uuid: 2639d27630144575a546b65b7dc5a315
+      template: 'Template HWg STE Poseidon SNMP'
+      name: 'Template HWg STE Poseidon SNMP'
+      description: |
+        Шаблон для устройств HW group (Poseidon, STE и Dry Contacts).
+        Нативная реализация логики check_hwg-ste.pl через SNMP и LLD.
+      groups:
+        - name: Templates/Modules
+      items:
+        - uuid: 7c60a0f7bc45493a820b2b71c5eaab5a
+          name: 'Device Description'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.1.0
+          key: system.descr
+          delay: 1h
+          value_type: CHAR
+        - uuid: becba944d42048cb9c7e67327ffd6781
+          name: 'Device Name'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.5.0
+          key: system.name
+          delay: 1h
+          value_type: CHAR
+      discovery_rules:
+        - uuid: 9665bf9fdb2741c682ebfc2fb6b9d09a
+          name: 'Dry Contacts Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#SNMPVALUE},1.3.6.1.4.1.21796.3.3.1.1.3]'
+          key: hwg.drycontacts.discovery
+          delay: 1h
+          item_prototypes:
+            - uuid: 07eab45f52884b78bba895685207a647
+              name: 'Dry Contact {#SNMPINDEX}: Alarm Setup'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.21796.3.3.1.1.4.{#SNMPINDEX}'
+              key: 'hwg.drycontact.alarmsetup[{#SNMPINDEX}]'
+              delay: 1h
+              valuemap:
+                name: 'HWg Input Alarm Setup'
+            - uuid: 0eede427d1a74660a94e9cd77dca6e6e
+              name: 'Dry Contact {#SNMPINDEX}: Alarm State'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.21796.3.3.1.1.5.{#SNMPINDEX}'
+              key: 'hwg.drycontact.alarmstate[{#SNMPINDEX}]'
+              delay: 5m
+              valuemap:
+                name: 'HWg Input Alarm State'
+            - uuid: 96bbc40ee71045ba90e295a6b8464422
+              name: 'Dry Contact {#SNMPINDEX}: Name'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.21796.3.3.1.1.3.{#SNMPINDEX}'
+              key: 'hwg.drycontact.name[{#SNMPINDEX}]'
+              delay: 1h
+              value_type: CHAR
+            - uuid: 05459710ba9c476397ba87cee6a2fb6c
+              name: 'Dry Contact {#SNMPINDEX}: Value'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.21796.3.3.1.1.2.{#SNMPINDEX}'
+              key: 'hwg.drycontact.value[{#SNMPINDEX}]'
+              delay: 5m
+              valuemap:
+                name: 'HWg Input Value'
+          trigger_prototypes:
+            - uuid: 1475503d84084d2698a0ff56dc1a72b0
+              expression: 'last(/Template HWg STE Poseidon SNMP/hwg.drycontact.alarmstate[{#SNMPINDEX}])=1 and last(/Template HWg STE Poseidon SNMP/hwg.drycontact.name[{#SNMPINDEX}])<>""'
+              name: 'Dry Contact {#SNMPINDEX}: Alarm'
+              priority: HIGH
+        - uuid: 59749493f3384d43b92819c9732cea34
+          name: 'Poseidon Sensors Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#SENSORVALUE},1.3.6.1.4.1.21796.3.3.3.1.6,{#SENSORNAME},1.3.6.1.4.1.21796.3.3.3.1.2]'
+          key: hwg.poseidon.sensors.discovery
+          delay: 1h
+          item_prototypes:
+            - uuid: 51742b59e75f4c838573c3266bc3b140
+              name: 'Poseidon Sensor {#SNMPINDEX}: Max Limit'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.21796.3.3.99.1.2.1.7.{#SNMPINDEX}'
+              key: 'hwg.poseidon.sensor.limit.max[{#SNMPINDEX}]'
+              delay: 1h
+              value_type: FLOAT
+              preprocessing:
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.1'
+            - uuid: 9606308e9bc344a98b45bc7c673cee38
+              name: 'Poseidon Sensor {#SNMPINDEX}: Min Limit'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.21796.3.3.99.1.2.1.6.{#SNMPINDEX}'
+              key: 'hwg.poseidon.sensor.limit.min[{#SNMPINDEX}]'
+              delay: 1h
+              value_type: FLOAT
+              preprocessing:
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.1'
+            - uuid: aa9eb2860b8b4d98a62854dc35107723
+              name: 'Poseidon Sensor {#SNMPINDEX}: Name'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.21796.3.3.3.1.2.{#SNMPINDEX}'
+              key: 'hwg.poseidon.sensor.name[{#SNMPINDEX}]'
+              delay: 1h
+              value_type: CHAR
+            - uuid: a80521ce31c14122b855fc0797a5e58e
+              name: 'Poseidon Sensor {#SNMPINDEX}: State'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.21796.3.3.3.1.4.{#SNMPINDEX}'
+              key: 'hwg.poseidon.sensor.state[{#SNMPINDEX}]'
+              delay: 5m
+              valuemap:
+                name: 'HWg Poseidon Sensor State'
+            - uuid: f6270bc36cf044bc93b042890ec4c141
+              name: 'Poseidon Sensor {#SNMPINDEX}: Value'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.21796.3.3.3.1.6.{#SNMPINDEX}'
+              key: 'hwg.poseidon.sensor.value[{#SNMPINDEX}]'
+              delay: 5m
+              value_type: FLOAT
+              preprocessing:
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.1'
+          trigger_prototypes:
+            - uuid: c51c6775d5954eca874ddf78a1f11e81
+              expression: 'last(/Template HWg STE Poseidon SNMP/hwg.poseidon.sensor.state[{#SNMPINDEX}])=3 and last(/Template HWg STE Poseidon SNMP/hwg.poseidon.sensor.name[{#SNMPINDEX}])<>""'
+              name: 'Poseidon Sensor {#SNMPINDEX}: Alarm (CRITICAL)'
+              priority: HIGH
+            - uuid: 6a6ebcc167e54fa1aa5d5119902dabee
+              expression: 'last(/Template HWg STE Poseidon SNMP/hwg.poseidon.sensor.state[{#SNMPINDEX}])=2 and last(/Template HWg STE Poseidon SNMP/hwg.poseidon.sensor.name[{#SNMPINDEX}])<>""'
+              name: 'Poseidon Sensor {#SNMPINDEX}: Alarm State (WARNING)'
+              priority: WARNING
+            - uuid: 347b7f2e7b6b4b7f9fc6074703adc1f4
+              expression: 'last(/Template HWg STE Poseidon SNMP/hwg.poseidon.sensor.state[{#SNMPINDEX}])=0 and last(/Template HWg STE Poseidon SNMP/hwg.poseidon.sensor.name[{#SNMPINDEX}])<>""'
+              name: 'Poseidon Sensor {#SNMPINDEX}: Invalid'
+              priority: INFO
+          graph_prototypes:
+            - uuid: d6084b999a7645748c427e6058b4a46a
+              name: 'Poseidon Sensor {#SNMPINDEX} ({#SENSORNAME}): Value'
+              graph_items:
+                - color: 1A7C11
+                  calc_fnc: ALL
+                  item:
+                    host: 'Template HWg STE Poseidon SNMP'
+                    key: 'hwg.poseidon.sensor.value[{#SNMPINDEX}]'
+        - uuid: e4a6771558744a348401f78654cf0943
+          name: 'STE Sensors Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#SENSORVALUE},1.3.6.1.4.1.21796.4.1.3.1.5,{#SENSORNAME},1.3.6.1.4.1.21796.4.1.3.1.2]'
+          key: hwg.ste.sensors.discovery
+          delay: 1h
+          item_prototypes:
+            - uuid: 77189b3f06884628b9912b5bc3196783
+              name: 'STE Sensor {#SNMPINDEX}: Name'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.21796.4.1.3.1.2.{#SNMPINDEX}'
+              key: 'hwg.ste.sensor.name[{#SNMPINDEX}]'
+              delay: 1h
+              value_type: CHAR
+            - uuid: e3290b05ce404574a89575f02d641cf7
+              name: 'STE Sensor {#SNMPINDEX}: State'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.21796.4.1.3.1.3.{#SNMPINDEX}'
+              key: 'hwg.ste.sensor.state[{#SNMPINDEX}]'
+              delay: 5m
+              valuemap:
+                name: 'HWg STE Sensor State'
+            - uuid: aab3c321ead84966abdb4b25df623b33
+              name: 'STE Sensor {#SNMPINDEX}: Value'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.21796.4.1.3.1.5.{#SNMPINDEX}'
+              key: 'hwg.ste.sensor.value[{#SNMPINDEX}]'
+              delay: 5m
+              value_type: FLOAT
+              preprocessing:
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.1'
+          trigger_prototypes:
+            - uuid: 53f9445d1e0f4f15a2fb8347b4d53ae4
+              expression: 'last(/Template HWg STE Poseidon SNMP/hwg.ste.sensor.state[{#SNMPINDEX}])=0 and last(/Template HWg STE Poseidon SNMP/hwg.ste.sensor.name[{#SNMPINDEX}])<>""'
+              name: 'STE Sensor {#SNMPINDEX}: Invalid'
+              priority: INFO
+            - uuid: 968b2c165aaf43a28f832e4bc7a6d571
+              expression: 'last(/Template HWg STE Poseidon SNMP/hwg.ste.sensor.state[{#SNMPINDEX}])>1 and last(/Template HWg STE Poseidon SNMP/hwg.ste.sensor.name[{#SNMPINDEX}])<>""'
+              name: 'STE Sensor {#SNMPINDEX}: Out of range or Alarm'
+              priority: HIGH
+          graph_prototypes:
+            - uuid: 43d39a79d7a1467a948d2ebefa59df04
+              name: 'STE Sensor {#SNMPINDEX} ({#SENSORNAME}): Value'
+              graph_items:
+                - color: 00611C
+                  calc_fnc: ALL
+                  item:
+                    host: 'Template HWg STE Poseidon SNMP'
+                    key: 'hwg.ste.sensor.value[{#SNMPINDEX}]'
+      tags:
+        - tag: class
+          value: sensors
+        - tag: device-type
+          value: sensors
+        - tag: target
+          value: hwg-ste
+      valuemaps:
+        - uuid: 67f7392a6b1c48ec86d38856bf1c2a4d
+          name: 'HWg Input Alarm Setup'
+          mappings:
+            - value: '0'
+              newvalue: inactive
+            - value: '1'
+              newvalue: activeOff
+            - value: '2'
+              newvalue: activeOn
+        - uuid: fd1f5e1dc5384d189eda62d834ee7224
+          name: 'HWg Input Alarm State'
+          mappings:
+            - value: '0'
+              newvalue: normal
+            - value: '1'
+              newvalue: alarm
+        - uuid: 04643bd91c5d4c86939a1f6983fc76d9
+          name: 'HWg Input Value'
+          mappings:
+            - value: '0'
+              newvalue: 'off'
+            - value: '1'
+              newvalue: 'on'
+        - uuid: 90096dc96af54f8480149c316cd96284
+          name: 'HWg Poseidon Sensor State'
+          mappings:
+            - value: '0'
+              newvalue: invalid
+            - value: '1'
+              newvalue: normal
+            - value: '2'
+              newvalue: alarmstate
+            - value: '3'
+              newvalue: alarm
+        - uuid: 5f34d1ae0c594bf7aa7da86d5ed25a97
+          name: 'HWg STE Sensor State'
+          mappings:
+            - value: '0'
+              newvalue: invalid
+            - value: '1'
+              newvalue: normal
+            - value: '2'
+              newvalue: outofrangelo
+            - value: '3'
+              newvalue: outofrangehi
+            - value: '4'
+              newvalue: alarmlo
+            - value: '5'
+              newvalue: alarmhi

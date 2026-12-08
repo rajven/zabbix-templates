@@ -1,0 +1,96 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7df96b18c230490a9a0a9e2307226338
+      name: Templates
+  templates:
+    - uuid: aad8c67a22ac4406af2924e950e56864
+      template: 'Template Forbidden Processes Monitor'
+      name: 'Forbidden Processes Monitor'
+      description: |
+        Отслеживание появления запрещённых процессов.
+        Список имён задаётся макросом {$FORBIDDEN.PROCESSES} через запятую.
+        Использует встроенный ключ агента proc.get (без внешних скриптов).
+      groups:
+        - name: Templates
+      items:
+        - uuid: 2712465cf86e403ab6468ef945def929
+          name: 'Forbidden Processes: Found Count'
+          type: DEPENDENT
+          key: forbidden.processes.count
+          history: 30d
+          description: 'Количество найденных запрещённых процессов'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var processes = JSON.parse(value);
+                  var forbiddenList = '{$FORBIDDEN.PROCESSES}'.split(',').map(function(s) {
+                    return s.trim().toLowerCase();
+                  });
+                  var found = 0;
+                  for (var i = 0; i < processes.length; i++) {
+                    var name = (processes[i].name || '').toLowerCase();
+                    if (forbiddenList.indexOf(name) !== -1) {
+                      found++;
+                    }
+                  }
+                  return found;
+          master_item:
+            key: proc.get
+          triggers:
+            - uuid: 1a1062257ea34faebb3cac96aab8ce93
+              expression: 'last(/Template Forbidden Processes Monitor/forbidden.processes.count)>0'
+              name: 'FORBIDDEN PROCESSES DETECTED: {ITEM.VALUE} process(es) running'
+              priority: DISASTER
+              description: |
+                Обнаружены запрещённые процессы!
+                Количество: {ITEM.VALUE}
+                Список запрещённых: {$FORBIDDEN.PROCESSES}
+                
+                Проверьте элемент "Forbidden Processes: Found Details" для деталей.
+              manual_close: 'YES'
+        - uuid: adda6f0aef704592b82bc68e0a019d11
+          name: 'Forbidden Processes: Found Details'
+          type: DEPENDENT
+          key: forbidden.processes.details
+          history: 7d
+          value_type: TEXT
+          description: 'Детали найденных запрещённых процессов (имя, PID, cmdline)'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var processes = JSON.parse(value);
+                  var forbiddenList = '{$FORBIDDEN.PROCESSES}'.split(',').map(function(s) {
+                    return s.trim().toLowerCase();
+                  });
+                  var found = [];
+                  for (var i = 0; i < processes.length; i++) {
+                    var name = (processes[i].name || '').toLowerCase();
+                    if (forbiddenList.indexOf(name) !== -1) {
+                      found.push(processes[i].name + ' (PID: ' + processes[i].pid + ') - ' + (processes[i].cmdline || 'N/A'));
+                    }
+                  }
+                  return found.length > 0 ? found.join('\n') : 'No forbidden processes found';
+          master_item:
+            key: proc.get
+        - uuid: fa0a41889b85467488ff78007e439642
+          name: 'Forbidden Processes: All Processes Data'
+          key: proc.get
+          delay: 2m
+          history: '0'
+          value_type: TEXT
+          description: 'Сырой JSON всех процессов с агента (proc.get)'
+          timeout: 10s
+          triggers:
+            - uuid: 07b8f71a72884576b0b3d728212ea8e6
+              expression: 'nodata(/Template Forbidden Processes Monitor/proc.get,10m)=1'
+              name: 'Forbidden Processes: no data collected for 10m'
+              priority: WARNING
+              description: 'Агент не возвращает данные proc.get. Проверьте доступность агента.'
+              manual_close: 'YES'
+      macros:
+        - macro: '{$FORBIDDEN.PROCESSES}'
+          value: 'xmrig,minerd,cpuminer,cryptonight,softwaretech,curl,w3.sh,idle'
+          description: 'Список запрещённых процессов через запятую. Пример: xmrig,minerd,cpuminer,trojan'

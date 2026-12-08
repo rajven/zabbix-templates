@@ -1,0 +1,368 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7df96b18c230490a9a0a9e2307226338
+      name: Templates
+  templates:
+    - uuid: 4d0cd727ddf54ef2846bd846ace95f38
+      template: 'Template Adaptec RAID'
+      name: 'Template Adaptec RAID'
+      description: |
+        Мониторинг Adaptec RAID контроллеров через arcconf.
+        Требует UserParameter: adaptec.json
+        Требует sudo для запуска arcconf от имени zabbix.
+      groups:
+        - name: Templates
+      items:
+        - uuid: 03b59d2dd9a64a81a969889ececc630e
+          name: 'Adaptec: Raw JSON Data'
+          key: adaptec.json
+          delay: 15m
+          history: '0'
+          value_type: TEXT
+          description: 'Сырой JSON с данными Adaptec RAID'
+          timeout: 30s
+          triggers:
+            - uuid: 9f459421cbf649e2b54ca5ef3b43467b
+              expression: 'nodata(/Template Adaptec RAID/adaptec.json,45m)=1'
+              name: 'Adaptec: no data collected for 45m'
+              priority: WARNING
+              description: 'Скрипт check_adaptec.sh не возвращает данные. Проверьте права sudo и доступность arcconf.'
+              manual_close: 'YES'
+      discovery_rules:
+        - uuid: d0699453b1e542ff9fdac6682ea668ba
+          name: 'Adaptec Arrays Discovery'
+          type: DEPENDENT
+          key: adaptec.arrays.discovery
+          description: 'Обнаружение всех массивов Adaptec RAID'
+          item_prototypes:
+            - uuid: 624e586d7292431c91f1af28be06018e
+              name: 'Adaptec Array {#ARR_ID} ({#ARR_INTERFACE}): Status'
+              type: DEPENDENT
+              key: 'adaptec.arr.status[{#ARR_ID}]'
+              history: 30d
+              description: |
+                Статус массива {#ARR_ID}.
+                Интерфейс: {#ARR_INTERFACE}
+                Размер: {#ARR_TOTAL_MB} MB
+                Свободно: {#ARR_FREE_MB} MB
+              valuemap:
+                name: 'Adaptec Array Status'
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - |
+                      var data = JSON.parse(value);
+                      var arrId = parseInt('{#ARR_ID}');
+                      if (data.arrays && Array.isArray(data.arrays)) {
+                        for (var i = 0; i < data.arrays.length; i++) {
+                          if (data.arrays[i].id === arrId) {
+                            return data.arrays[i].status_code;
+                          }
+                        }
+                      }
+                      return 99;
+              master_item:
+                key: adaptec.json
+              trigger_prototypes:
+                - uuid: 6b7bc8fdea254d7283744d0ce442eacb
+                  expression: 'last(/Template Adaptec RAID/adaptec.arr.status[{#ARR_ID}])=1'
+                  name: 'Adaptec Array {#ARR_ID}: NOT OK'
+                  priority: HIGH
+                  description: |
+                    Массив {#ARR_ID} ({#ARR_INTERFACE}) не в оптимальном состоянии.
+                    Размер: {#ARR_TOTAL_MB} MB
+                    Требуется немедленная проверка.
+                  manual_close: 'YES'
+          master_item:
+            key: adaptec.json
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var data = JSON.parse(value);
+                  var result = [];
+                  if (data.arrays && Array.isArray(data.arrays)) {
+                    for (var i = 0; i < data.arrays.length; i++) {
+                      var arr = data.arrays[i];
+                      result.push({
+                        '{#ARR_ID}': arr.id,
+                        '{#ARR_INTERFACE}': arr.interface,
+                        '{#ARR_TOTAL_MB}': arr.total_mb,
+                        '{#ARR_FREE_MB}': arr.free_mb
+                      });
+                    }
+                  }
+                  return JSON.stringify(result);
+        - uuid: 4742e7d9a7e040319049404c6d23953f
+          name: 'Adaptec Controllers Discovery'
+          type: DEPENDENT
+          key: adaptec.controllers.discovery
+          description: 'Обнаружение всех Adaptec RAID контроллеров'
+          item_prototypes:
+            - uuid: 118013d7b8dc46d690df17a6687b7ba5
+              name: 'Adaptec Controller {#CTRL_ID} ({#CTRL_NAME}): Status'
+              type: DEPENDENT
+              key: 'adaptec.ctrl.status[{#CTRL_ID}]'
+              history: 30d
+              description: |
+                Статус контроллера {#CTRL_ID}.
+                Имя: {#CTRL_NAME}
+                Серийный номер: {#CTRL_SERIAL}
+                WWN: {#CTRL_WWN}
+              valuemap:
+                name: 'Adaptec Controller Status'
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - |
+                      var data = JSON.parse(value);
+                      var ctrlId = parseInt('{#CTRL_ID}');
+                      if (data.controllers && Array.isArray(data.controllers)) {
+                        for (var i = 0; i < data.controllers.length; i++) {
+                          if (data.controllers[i].id === ctrlId) {
+                            return data.controllers[i].status_code;
+                          }
+                        }
+                      }
+                      return 99;
+              master_item:
+                key: adaptec.json
+              trigger_prototypes:
+                - uuid: aa6d848eb76d4d06a187dea4316995ca
+                  expression: 'last(/Template Adaptec RAID/adaptec.ctrl.status[{#CTRL_ID}])=1'
+                  name: 'Adaptec Controller {#CTRL_ID} ({#CTRL_NAME}): NOT OPTIMAL'
+                  priority: HIGH
+                  description: |
+                    Контроллер {#CTRL_ID} ({#CTRL_NAME}) не в оптимальном состоянии.
+                    Серийный номер: {#CTRL_SERIAL}
+                    Требуется немедленная проверка.
+                  manual_close: 'YES'
+          master_item:
+            key: adaptec.json
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var data = JSON.parse(value);
+                  var result = [];
+                  if (data.controllers && Array.isArray(data.controllers)) {
+                    for (var i = 0; i < data.controllers.length; i++) {
+                      var ctrl = data.controllers[i];
+                      result.push({
+                        '{#CTRL_ID}': ctrl.id,
+                        '{#CTRL_NAME}': ctrl.name,
+                        '{#CTRL_SERIAL}': ctrl.serial,
+                        '{#CTRL_WWN}': ctrl.wwn
+                      });
+                    }
+                  }
+                  return JSON.stringify(result);
+        - uuid: d631a45fafee4e718bdf27e020e1c3f2
+          name: 'Adaptec Logical Devices Discovery'
+          type: DEPENDENT
+          key: adaptec.logicals.discovery
+          description: 'Обнаружение всех логических устройств Adaptec RAID'
+          item_prototypes:
+            - uuid: 5ce26a59acbf4e68973b6f7db6450a9d
+              name: 'Adaptec Logical {#LD_ID} ({#LD_NAME}): Status'
+              type: DEPENDENT
+              key: 'adaptec.ld.status[{#LD_ID}]'
+              history: 30d
+              description: |
+                Статус логического устройства {#LD_ID}.
+                Имя: {#LD_NAME}
+              valuemap:
+                name: 'Adaptec Logical Status'
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - |
+                      var data = JSON.parse(value);
+                      var ldId = parseInt('{#LD_ID}');
+                      if (data.logicals && Array.isArray(data.logicals)) {
+                        for (var i = 0; i < data.logicals.length; i++) {
+                          if (data.logicals[i].id === ldId) {
+                            return data.logicals[i].status_code;
+                          }
+                        }
+                      }
+                      return 99;
+              master_item:
+                key: adaptec.json
+              trigger_prototypes:
+                - uuid: 03fd83bd7d20495bafc2d347709d0661
+                  expression: 'last(/Template Adaptec RAID/adaptec.ld.status[{#LD_ID}])=1'
+                  name: 'Adaptec Logical {#LD_ID} ({#LD_NAME}): NOT OPTIMAL'
+                  priority: HIGH
+                  description: |
+                    Логическое устройство {#LD_ID} ({#LD_NAME}) не в оптимальном состоянии.
+                    Требуется немедленная проверка RAID массива.
+                  manual_close: 'YES'
+          master_item:
+            key: adaptec.json
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var data = JSON.parse(value);
+                  var result = [];
+                  if (data.logicals && Array.isArray(data.logicals)) {
+                    for (var i = 0; i < data.logicals.length; i++) {
+                      var ld = data.logicals[i];
+                      result.push({
+                        '{#LD_ID}': ld.id,
+                        '{#LD_NAME}': ld.name
+                      });
+                    }
+                  }
+                  return JSON.stringify(result);
+        - uuid: 7ffbacccf10e41618691ce60f1072890
+          name: 'Adaptec Physical Devices Discovery'
+          type: DEPENDENT
+          key: adaptec.physicals.discovery
+          description: 'Обнаружение всех физических дисков Adaptec RAID'
+          item_prototypes:
+            - uuid: fa50a72f34044b91812a7d5ccacd92ee
+              name: 'Adaptec PD {#PD_LOCATION} ({#PD_VENDOR} {#PD_MODEL}): State'
+              type: DEPENDENT
+              key: 'adaptec.pd.state[{#PD_KEY}]'
+              history: 30d
+              description: |
+                Состояние физического диска {#PD_LOCATION}.
+                Канал: {#PD_CHANNEL}, ID: {#PD_ID}
+                Модель: {#PD_VENDOR} {#PD_MODEL}
+                WWN: {#PD_WWN}
+              valuemap:
+                name: 'Adaptec Physical Disk State'
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - |
+                      var data = JSON.parse(value);
+                      var pdKey = '{#PD_KEY}';
+                      if (data.physicals && Array.isArray(data.physicals)) {
+                        for (var i = 0; i < data.physicals.length; i++) {
+                          if (data.physicals[i].pd_key === pdKey) {
+                            return data.physicals[i].state_code;
+                          }
+                        }
+                      }
+                      return 99;
+              master_item:
+                key: adaptec.json
+              trigger_prototypes:
+                - uuid: 1985b544c4254b43ae629ad3c07d4165
+                  expression: 'last(/Template Adaptec RAID/adaptec.pd.state[{#PD_KEY}])=1'
+                  name: 'Adaptec PD {#PD_LOCATION} ({#PD_VENDOR} {#PD_MODEL}): NOT ONLINE'
+                  priority: HIGH
+                  description: |
+                    Физический диск {#PD_LOCATION} не в состоянии Online.
+                    Модель: {#PD_VENDOR} {#PD_MODEL}
+                    WWN: {#PD_WWN}
+                    Требуется проверка и возможная замена диска.
+                  manual_close: 'YES'
+            - uuid: fbfbf8abeb3440228fd8aef848bf7b9a
+              name: 'Adaptec PD {#PD_LOCATION}: WWN'
+              type: DEPENDENT
+              key: 'adaptec.pd.wwn[{#PD_KEY}]'
+              history: 30d
+              value_type: CHAR
+              description: |
+                WWN физического диска {#PD_LOCATION}.
+                Модель: {#PD_VENDOR} {#PD_MODEL}
+                Триггер срабатывает при смене WWN (замена диска).
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - |
+                      var data = JSON.parse(value);
+                      var pdKey = '{#PD_KEY}';
+                      if (data.physicals && Array.isArray(data.physicals)) {
+                        for (var i = 0; i < data.physicals.length; i++) {
+                          if (data.physicals[i].pd_key === pdKey) {
+                            return data.physicals[i].wwn;
+                          }
+                        }
+                      }
+                      return '';
+              master_item:
+                key: adaptec.json
+              trigger_prototypes:
+                - uuid: 1f8e48b88ed64bc68687475ba33c3241
+                  expression: 'change(/Template Adaptec RAID/adaptec.pd.wwn[{#PD_KEY}])<>0'
+                  name: 'Adaptec PD {#PD_LOCATION}: WWN changed (disk replaced)'
+                  priority: WARNING
+                  description: |
+                    WWN диска в слоте {#PD_LOCATION} изменился.
+                    Старый WWN: {ITEM.VALUE1} → Новый WWN: {ITEM.VALUE}
+                    Модель: {#PD_VENDOR} {#PD_MODEL}
+                    Возможна замена диска — обновите инвентарные данные.
+                  manual_close: 'YES'
+          master_item:
+            key: adaptec.json
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var data = JSON.parse(value);
+                  var result = [];
+                  if (data.physicals && Array.isArray(data.physicals)) {
+                    for (var i = 0; i < data.physicals.length; i++) {
+                      var pd = data.physicals[i];
+                      if (pd.type === 'Hard Drive') {
+                        result.push({
+                          '{#PD_KEY}': pd.pd_key,
+                          '{#PD_ID}': pd.id,
+                          '{#PD_CHANNEL}': pd.channel,
+                          '{#PD_VENDOR}': pd.vendor,
+                          '{#PD_MODEL}': pd.model,
+                          '{#PD_WWN}': pd.wwn,
+                          '{#PD_LOCATION}': pd.location
+                        });
+                      }
+                    }
+                  }
+                  return JSON.stringify(result);
+      tags:
+        - tag: class
+          value: raid
+        - tag: target
+          value: adaptec
+      valuemaps:
+        - uuid: b58b6c16e27e407f806ff5ff36cae6c2
+          name: 'Adaptec Array Status'
+          mappings:
+            - value: '0'
+              newvalue: Ok
+            - value: '1'
+              newvalue: 'Not Ok'
+            - value: '99'
+              newvalue: 'Data unavailable'
+        - uuid: d9433a18ceed46e18a77dd1a8955faf2
+          name: 'Adaptec Controller Status'
+          mappings:
+            - value: '0'
+              newvalue: Optimal
+            - value: '1'
+              newvalue: 'Not Optimal'
+            - value: '99'
+              newvalue: 'Data unavailable'
+        - uuid: 85eb12850f074c8c94f05633716e3015
+          name: 'Adaptec Logical Status'
+          mappings:
+            - value: '0'
+              newvalue: Optimal
+            - value: '1'
+              newvalue: 'Not Optimal'
+            - value: '99'
+              newvalue: 'Data unavailable'
+        - uuid: f40a962cfec944789ecb23d70c1f2e1f
+          name: 'Adaptec Physical Disk State'
+          mappings:
+            - value: '0'
+              newvalue: Online/Ready
+            - value: '1'
+              newvalue: 'Not Online'
+            - value: '99'
+              newvalue: 'Data unavailable'

@@ -1,0 +1,172 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7df96b18c230490a9a0a9e2307226338
+      name: Templates
+  templates:
+    - uuid: ede95e80ba764e5584161c38ac9fccd1
+      template: 'Template iSCSI Server'
+      name: 'Template iSCSI Server'
+      description: |
+        Мониторинг iSCSI target сервера (targetcli/rtslib).
+        Отслеживает сконфигурированные и активные iSCSI ноды.
+        Требует UserParameter: iscsi.clients.json
+      groups:
+        - name: Templates
+      items:
+        - uuid: ffb6410dd40d447eb60cb9e83c99d91e
+          name: 'iSCSI: Active Connected Nodes'
+          type: DEPENDENT
+          key: iscsi.active.count
+          history: 30d
+          description: 'Количество активных подключенных iSCSI нод'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.active_count
+          master_item:
+            key: iscsi.clients.json
+        - uuid: 905a3712fcf54700a68844ebfdd27685
+          name: 'iSCSI Clients: Raw JSON Data'
+          key: iscsi.clients.json
+          delay: 5m
+          history: '0'
+          value_type: TEXT
+          description: 'Сырой JSON со всеми данными iSCSI клиентов'
+          triggers:
+            - uuid: d3a12acaf1c34bfeb87813adb7da3705
+              expression: 'nodata(/Template iSCSI Server/iscsi.clients.json,15m)=1'
+              name: 'iSCSI Server: no data collected for 15m'
+              priority: WARNING
+              description: 'Скрипт check_iscsi_clients.sh не возвращает данные. Проверьте работу скрипта и права доступа.'
+              manual_close: 'YES'
+        - uuid: ccdc879ef3504a34a26961fb7eefb59b
+          name: 'iSCSI: Total Configured Nodes'
+          type: DEPENDENT
+          key: iscsi.configured.count
+          history: 30d
+          description: 'Общее количество сконфигурированных iSCSI нод (ACL)'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.configured_count
+          master_item:
+            key: iscsi.clients.json
+        - uuid: afa010491df54f708c761803a0cad799
+          name: 'iSCSI: Disconnected Nodes'
+          type: DEPENDENT
+          key: iscsi.disconnected.count
+          history: 30d
+          description: 'Количество iSCSI нод, сконфигурированных но не подключенных'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.disconnected_count
+          master_item:
+            key: iscsi.clients.json
+          triggers:
+            - uuid: a1ba15921bbb4476a70fbf71a36f692d
+              expression: 'last(/Template iSCSI Server/iscsi.disconnected.count)>0'
+              name: 'iSCSI Server: {ITEM.VALUE} node(s) not connected'
+              priority: HIGH
+              description: |
+                Обнаружены iSCSI ноды, которые сконфигурированы но не подключены.
+                Количество неподключенных нод: {ITEM.VALUE}
+              manual_close: 'YES'
+      discovery_rules:
+        - uuid: ae5aff790441441fafd96a7cef97aef3
+          name: 'iSCSI Nodes Discovery'
+          type: DEPENDENT
+          key: iscsi.nodes.discovery
+          description: 'Обнаружение всех сконфигурированных iSCSI нод (ACL)'
+          item_prototypes:
+            - uuid: 502bab84c683495ea9fba10aac71f1a7
+              name: 'iSCSI Node {#NODE_DISPLAY}: Connection Status'
+              type: DEPENDENT
+              key: 'iscsi.node.status[{#NODE_WWN}]'
+              history: 30d
+              description: |
+                Статус подключения iSCSI ноды:
+                0 - не подключена
+                1 - подключена
+              valuemap:
+                name: 'iSCSI Node Status'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.active
+                  error_handler: CUSTOM_VALUE
+                  error_handler_params: '[]'
+                - type: JAVASCRIPT
+                  parameters:
+                    - |
+                      var active = JSON.parse(value);
+                      var nodeWWN = '{#NODE_WWN}';
+                      for (var i = 0; i < active.length; i++) {
+                        if (active[i].wwn === nodeWWN) {
+                          return 1;
+                        }
+                      }
+                      return 0;
+              master_item:
+                key: iscsi.clients.json
+              trigger_prototypes:
+                - uuid: dab4c43d337742928b39a403ae78583e
+                  expression: 'last(/Template iSCSI Server/iscsi.node.status[{#NODE_WWN}])=0'
+                  name: 'iSCSI Node {#NODE_DISPLAY}: NOT CONNECTED'
+                  priority: HIGH
+                  description: |
+                    iSCSI нода {#NODE_DISPLAY} сконфигурирована в ACL, но не подключена к серверу.
+                    WWN: {#NODE_WWN}
+                    Проверьте:
+                    - Включен ли инициатор на клиенте
+                    - Доступность сети между клиентом и сервером
+                    - Корректность конфигурации iSCSI
+                  manual_close: 'YES'
+          master_item:
+            key: iscsi.clients.json
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var data = JSON.parse(value);
+                  var result = [];
+                  if (data.configured && Array.isArray(data.configured)) {
+                    for (var i = 0; i < data.configured.length; i++) {
+                      var node = data.configured[i];
+                      result.push({
+                        '{#NODE_WWN}': node.wwn,
+                        '{#NODE_DISPLAY}': node.display || node.wwn
+                      });
+                    }
+                  }
+                  return JSON.stringify(result);
+      tags:
+        - tag: class
+          value: iscsi
+        - tag: target
+          value: targetcli
+      valuemaps:
+        - uuid: 0b928069e86541c48127315a224ee43c
+          name: 'iSCSI Node Status'
+          mappings:
+            - value: '0'
+              newvalue: Disconnected
+            - value: '1'
+              newvalue: Connected
+  graphs:
+    - uuid: 9475f2e45eb2495cbad4ef4bf8f16e91
+      name: 'Connected Nodes'
+      yaxismax: '0'
+      graph_items:
+        - color: E53935
+          calc_fnc: ALL
+          item:
+            host: 'Template iSCSI Server'
+            key: iscsi.active.count
+        - sortorder: '1'
+          color: '274482'
+          calc_fnc: ALL
+          item:
+            host: 'Template iSCSI Server'
+            key: iscsi.configured.count

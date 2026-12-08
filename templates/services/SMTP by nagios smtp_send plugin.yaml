@@ -1,0 +1,147 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7f97d7470de94c12bf053a5e4bfbc4e9
+      name: Templates/Applications
+  templates:
+    - uuid: 361c05e3f3474f68a19b8870947cc7e5
+      template: 'SMTP by nagios smtp_send plugin'
+      name: 'SMTP by nagios smtp_send plugin'
+      description: 'Send test email'
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: 91ff0b9dc2254482ba8cde7f133ad04c
+          name: 'SMTP state'
+          type: EXTERNAL
+          key: 'check_smtp_parser.sh["{$SMTP.NAGIOS.SEND.SERVER}",{$SMTP.NAGIOS.SEND.SERVER_PORT},"{$SMTP.NAGIOS.SEND.SENDER}","{$SMTP.NAGIOS.SEND.RECIPIENT}"]'
+          delay: 5m
+          value_type: TEXT
+        - uuid: 132b29c055b74e5a82b394def9dc38a8
+          name: 'SMTP elapsed'
+          type: DEPENDENT
+          key: smtp.elapsed
+          value_type: FLOAT
+          units: s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.elapsed_seconds
+          master_item:
+            key: 'check_smtp_parser.sh["{$SMTP.NAGIOS.SEND.SERVER}",{$SMTP.NAGIOS.SEND.SERVER_PORT},"{$SMTP.NAGIOS.SEND.SENDER}","{$SMTP.NAGIOS.SEND.RECIPIENT}"]'
+          triggers:
+            - uuid: ded2665d096d4c3f90c002e0c4ce5def
+              expression: 'min(/SMTP by nagios smtp_send plugin/smtp.elapsed,10m)>{$SMTP.NAGIOS.RESPONSE_TIME.MAX}'
+              name: 'SMTP service is responding slowly'
+              priority: WARNING
+        - uuid: e4e9749adb2d4ed49131a9e02d14818c
+          name: 'SMTP status'
+          type: DEPENDENT
+          key: smtp.status
+          valuemap:
+            name: 'Service status'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.status
+          master_item:
+            key: 'check_smtp_parser.sh["{$SMTP.NAGIOS.SEND.SERVER}",{$SMTP.NAGIOS.SEND.SERVER_PORT},"{$SMTP.NAGIOS.SEND.SENDER}","{$SMTP.NAGIOS.SEND.RECIPIENT}"]'
+          triggers:
+            - uuid: 678abb29304147a99af69e3e342d5cbf
+              expression: 'min(/SMTP by nagios smtp_send plugin/smtp.status,10m)<>0'
+              name: 'SMTP service is unavailable'
+              priority: HIGH
+      tags:
+        - tag: service
+          value: smtp
+      macros:
+        - macro: '{$SMTP.NAGIOS.RESPONSE_TIME.MAX}'
+          value: '10'
+        - macro: '{$SMTP.NAGIOS.SEND.RECIPIENT}'
+          value: noreply@jmtc.ru
+        - macro: '{$SMTP.NAGIOS.SEND.SENDER}'
+          value: admin@jmtc.ru
+        - macro: '{$SMTP.NAGIOS.SEND.SERVER}'
+          value: 192.168.11.61
+        - macro: '{$SMTP.NAGIOS.SEND.SERVER_PORT}'
+          value: '25'
+      dashboards:
+        - uuid: b1309958f8b849bfbecfdc8f023367e5
+          name: SMTP
+          pages:
+            - widgets:
+                - type: item
+                  name: SMTP
+                  width: '12'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: description
+                      value: '{$SMTP.NAGIOS.SEND.SERVER}'
+                    - type: INTEGER
+                      name: desc_size
+                      value: '20'
+                    - type: INTEGER
+                      name: desc_v_pos
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'SMTP by nagios smtp_send plugin'
+                        key: smtp.status
+                    - type: INTEGER
+                      name: show.0
+                      value: '1'
+                    - type: INTEGER
+                      name: show.1
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 3BC97D
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: FCCB1D
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: E65660
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+      valuemaps:
+        - uuid: 80b2ee5871cb4a38a2b4e41abad3d9c8
+          name: 'Service status'
+          mappings:
+            - value: '0'
+              newvalue: UP
+            - value: '1'
+              newvalue: WARNING
+            - value: '2'
+              newvalue: DOWN
+  graphs:
+    - uuid: 079d0e63a1104fe4abf80cfba063c5f8
+      name: 'SMTP response time'
+      yaxismax: '0'
+      graph_items:
+        - color: 1A7C11
+          calc_fnc: ALL
+          item:
+            host: 'SMTP by nagios smtp_send plugin'
+            key: smtp.elapsed

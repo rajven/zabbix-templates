@@ -1,0 +1,90 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 222a4e2f5bcf4bee9335ff27060d500f
+      name: Templates/Hardware
+  templates:
+    - uuid: e4e97d2447b840d78eb340ceebb6d7ca
+      template: 'Template Ubiquiti mFi'
+      name: 'Template Ubiquiti mFi'
+      groups:
+        - name: Templates/Hardware
+      items:
+        - uuid: 7366ab3e7df743f0b3af3fbc93b9321c
+          name: 'mFi raw sensors data'
+          type: EXTERNAL
+          key: 'mfi_get_all.pl["{HOST.CONN}","{$MFI.LOGIN}","{$MFI.PASSWORD}"]'
+          delay: 2m
+          value_type: TEXT
+          timeout: 30s
+      discovery_rules:
+        - uuid: 0b144c0711224c7da164fe090a191ed6
+          name: 'mFi sensors discovery'
+          type: EXTERNAL
+          key: 'mfi_discovery.pl["{HOST.CONN}","{$MFI.LOGIN}","{$MFI.PASSWORD}"]'
+          delay: 1h
+          item_prototypes:
+            - uuid: e49440cea5e045779b30ace0c183de24
+              name: 'Sensor {#SENSORNAME} ({#SENSORTYPE})'
+              type: DEPENDENT
+              key: 'mfi.sensor.value[{#SENSORINDEX}]'
+              value_type: FLOAT
+              units: '{#UNITS}'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$[''{#SENSORINDEX}'']'
+              master_item:
+                key: 'mfi_get_all.pl["{HOST.CONN}","{$MFI.LOGIN}","{$MFI.PASSWORD}"]'
+              trigger_prototypes:
+                - uuid: c4c83311956a4dc58cdefdabe013ca84
+                  expression: 'min(/Template Ubiquiti mFi/mfi.sensor.value[{#SENSORINDEX}],5m)>{$MFI.HUM.CRIT:"{#SENSORNAME}"} and "{#SENSORTYPE}"="hum"'
+                  name: 'Sensor {#SENSORNAME}: critical high (hum)'
+                  priority: HIGH
+                - uuid: e1453afd28354b7eaf65f6df2e690483
+                  expression: 'min(/Template Ubiquiti mFi/mfi.sensor.value[{#SENSORINDEX}],5m)>{$MFI.TEMP.CRIT:"{#SENSORNAME}"} and "{#SENSORTYPE}"="temp"'
+                  name: 'Sensor {#SENSORNAME}: critical high (temp)'
+                  priority: HIGH
+                - uuid: 231fc834696d46f89f4cb14981e85471
+                  expression: 'max(/Template Ubiquiti mFi/mfi.sensor.value[{#SENSORINDEX}],5m)<{$MFI.HUM.LOW:"{#SENSORNAME}"} and "{#SENSORTYPE}"="hum"'
+                  name: 'Sensor {#SENSORNAME}: critical low (hum)'
+                  priority: HIGH
+                - uuid: 6aca82b0cb0343f1aa4f8c3f61ac8771
+                  expression: 'max(/Template Ubiquiti mFi/mfi.sensor.value[{#SENSORINDEX}],5m)<{$MFI.TEMP.LOW:"{#SENSORNAME}"} and "{#SENSORTYPE}"="temp"'
+                  name: 'Sensor {#SENSORNAME}: warning frozen (temp)'
+                  priority: WARNING
+                - uuid: 455d1adce43247bd8a3e86f632aa4f17
+                  expression: 'min(/Template Ubiquiti mFi/mfi.sensor.value[{#SENSORINDEX}],5m)>{$MFI.TEMP.WARN:"{#SENSORNAME}"} and min(/Template Ubiquiti mFi/mfi.sensor.value[{#SENSORINDEX}],5m)<={$MFI.TEMP.CRIT:"{#SENSORNAME}"} and "{#SENSORTYPE}"="temp"'
+                  name: 'Sensor {#SENSORNAME}: warning high (temp)'
+                  priority: WARNING
+          graph_prototypes:
+            - uuid: 2a0cdb00b2bd498a97bd5c4660eb845f
+              name: 'Sensor {#SENSORNAME} ({#SENSORTYPE})'
+              graph_items:
+                - color: 1A7C11
+                  calc_fnc: ALL
+                  item:
+                    host: 'Template Ubiquiti mFi'
+                    key: 'mfi.sensor.value[{#SENSORINDEX}]'
+      tags:
+        - tag: class
+          value: sensors
+        - tag: device-type
+          value: sensors
+        - tag: target
+          value: mfi
+      macros:
+        - macro: '{$MFI.HUM.CRIT}'
+          value: '65'
+        - macro: '{$MFI.HUM.LOW}'
+          value: '30'
+        - macro: '{$MFI.LOGIN}'
+          value: admin
+        - macro: '{$MFI.PASSWORD}'
+          value: password
+        - macro: '{$MFI.TEMP.CRIT}'
+          value: '32'
+        - macro: '{$MFI.TEMP.LOW}'
+          value: '15'
+        - macro: '{$MFI.TEMP.WARN}'
+          value: '25'

@@ -1,0 +1,160 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7f97d7470de94c12bf053a5e4bfbc4e9
+      name: Templates/Applications
+  templates:
+    - uuid: ebbacc5a895e4bdcb4e241b86914563a
+      template: 'NTP by nagios check_ntp_peer'
+      name: 'NTP by nagios check_ntp_peer'
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: 158fac75c9e54ecfa4f6c167a5cd7541
+          name: 'Check NTP'
+          type: EXTERNAL
+          key: 'check_ntp_parser.sh[{$NTP.NAGIOS.SERVER}]'
+          delay: 5m
+          value_type: TEXT
+        - uuid: 7cd78393fb274ba59b4eb8b5fb52c899
+          name: 'NTP offset'
+          type: DEPENDENT
+          key: ntp.offset
+          value_type: FLOAT
+          units: s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.offset_seconds
+          master_item:
+            key: 'check_ntp_parser.sh[{$NTP.NAGIOS.SERVER}]'
+          triggers:
+            - uuid: 341191d38ba848a989f8e4bd27b684e1
+              expression: 'min(/NTP by nagios check_ntp_peer/ntp.offset,10m)>={$NTP.NAGIOS.MAX_OFFSET}'
+              name: 'NTP big time offset'
+              priority: WARNING
+        - uuid: e9c266a19f1b451285362cd8a14b5a6c
+          name: 'NTP status'
+          type: DEPENDENT
+          key: ntp.status
+          valuemap:
+            name: 'Service state'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.status
+          master_item:
+            key: 'check_ntp_parser.sh[{$NTP.NAGIOS.SERVER}]'
+          triggers:
+            - uuid: d3710e3751644072a7d50bd633195668
+              expression: 'last(/NTP by nagios check_ntp_peer/ntp.status)=2'
+              name: 'NTP service is unavailable'
+              priority: HIGH
+      tags:
+        - tag: service
+          value: ntpd
+      macros:
+        - macro: '{$NTP.NAGIOS.MAX_OFFSET}'
+          value: '60'
+        - macro: '{$NTP.NAGIOS.SERVER}'
+          value: 192.168.11.107
+      dashboards:
+        - uuid: 5bedaf723e1447d8a8dbd6c2953626a1
+          name: NTP
+          pages:
+            - widgets:
+                - type: item
+                  name: 'NTP Status'
+                  width: '9'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: description
+                      value: '{$NTP.NAGIOS.SERVER}'
+                    - type: INTEGER
+                      name: desc_size
+                      value: '20'
+                    - type: INTEGER
+                      name: desc_v_pos
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'NTP by nagios check_ntp_peer'
+                        key: ntp.status
+                    - type: INTEGER
+                      name: show.0
+                      value: '1'
+                    - type: INTEGER
+                      name: show.1
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 3BC97D
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: FCCB1D
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: E65660
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: svggraph
+                  name: 'NTP offset'
+                  x: '9'
+                  width: '34'
+                  height: '4'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '0'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'NTP offset'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: reference
+                      value: KTOFI
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+      valuemaps:
+        - uuid: 1b23ea77f7a34ef2907dbee98d383a92
+          name: 'Service state'
+          mappings:
+            - value: '0'
+              newvalue: UP
+            - value: '1'
+              newvalue: WARNING
+            - value: '2'
+              newvalue: DOWN
+  graphs:
+    - uuid: 71c413db901c4fba9006ce1327599aa7
+      name: 'NTP offset'
+      yaxismax: '0'
+      graph_items:
+        - color: 1A7C11
+          calc_fnc: ALL
+          item:
+            host: 'NTP by nagios check_ntp_peer'
+            key: ntp.offset

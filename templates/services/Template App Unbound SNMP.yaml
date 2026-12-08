@@ -1,0 +1,588 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7f97d7470de94c12bf053a5e4bfbc4e9
+      name: Templates/Applications
+  templates:
+    - uuid: 67000c0f446644b68a9ce40e5eb40c4d
+      template: 'Template App Unbound SNMP'
+      name: 'Template App Unbound SNMP'
+      description: |
+        Мониторинг Unbound DNS-резолвера через SNMP (UNBOUND-MIB, enterprise 40280.100).
+        Данные уже подготовлены скриптом: счетчики поделены на время (qps), проценты вычислены.
+        Все значения типа gauge (не counter).
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: a11c2dc3ff8c441e899e8082d1d98455
+          name: 'Unbound: Cache hit ratio'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.3
+          key: unbound.cache.hit.ratio
+          value_type: FLOAT
+          units: '%'
+          description: 'Доля попаданий в кэш в процентах'
+        - uuid: d7a7fc1838d14cabac48a8ae1b0b5093
+          name: 'Unbound: Infra cache count'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.39
+          key: unbound.cache.infra.count
+          delay: 5m
+          description: 'Количество записей в кэше инфраструктуры'
+        - uuid: fadeb13f8ab6465ca20c9a26d696a263
+          name: 'Unbound: Key cache count'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.40
+          key: unbound.cache.key.count
+          delay: 5m
+          description: 'Количество записей в кэше ключей'
+        - uuid: d85be7d0f5334ea7bcc994d89d3ee564
+          name: 'Unbound: Cache miss ratio'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.4
+          key: unbound.cache.miss.ratio
+          value_type: FLOAT
+          units: '%'
+          description: 'Доля промахов кэша в процентах'
+          triggers:
+            - uuid: 625b6d8308fe4dfebbb3c9108d4ff49b
+              expression: 'avg(/Template App Unbound SNMP/unbound.cache.miss.ratio,5m)>{$UNBOUND.CACHEMISS.MAX}'
+              name: 'Unbound: High cache miss rate (> {$UNBOUND.CACHEMISS.MAX} %)'
+              priority: WARNING
+              description: 'Высокий процент промахов кэша - возможно, кэш неэффективен'
+        - uuid: 0d819d51f1774267b672eafe75bb93d3
+          name: 'Unbound: Message cache count'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.37
+          key: unbound.cache.msg.count
+          delay: 5m
+          description: 'Количество записей в кэше сообщений'
+        - uuid: e380ef059ecb4aeca7040102cd7dc784
+          name: 'Unbound: RRset cache count'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.38
+          key: unbound.cache.rrset.count
+          delay: 5m
+          description: 'Количество записей в кэше RRset'
+        - uuid: 3f67fd3bbcc64f2da80213b0062b8f33
+          name: 'Unbound: Queries type A per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.14
+          key: unbound.query.a
+          value_type: FLOAT
+          units: qps
+        - uuid: da8c48be28a143cca58c57f3134f2212
+          name: 'Unbound: Queries type A6 per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.23
+          key: unbound.query.a6
+          value_type: FLOAT
+          units: qps
+        - uuid: cb4c6185176f4262afd05d3b0f5d70de
+          name: 'Unbound: Queries type AAAA per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.20
+          key: unbound.query.aaaa
+          value_type: FLOAT
+          units: qps
+        - uuid: 7e6994b9be0a4bb6a3e0a7eeee141c15
+          name: 'Unbound: Queries type ANY per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.27
+          key: unbound.query.any
+          value_type: FLOAT
+          units: qps
+        - uuid: 9715d4ed222c40c5a039cd1552ec7c90
+          name: 'Unbound: Queries type DNSKEY per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.25
+          key: unbound.query.dnskey
+          value_type: FLOAT
+          units: qps
+        - uuid: 37ec291810ff47a49a0dce87106187d1
+          name: 'Unbound: Queries type DS per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.24
+          key: unbound.query.ds
+          value_type: FLOAT
+          units: qps
+        - uuid: 6b41ddee03f64773a99b75dae23a98e0
+          name: 'Unbound: Queries type MX per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.18
+          key: unbound.query.mx
+          value_type: FLOAT
+          units: qps
+        - uuid: b9a36ae5d60f4a3b91e8b25e9a31a36c
+          name: 'Unbound: Queries type NAPTR per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.22
+          key: unbound.query.naptr
+          value_type: FLOAT
+          units: qps
+        - uuid: 41c078ee17974bd081742ad0d6b2aa8d
+          name: 'Unbound: Queries type NS per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.15
+          key: unbound.query.ns
+          value_type: FLOAT
+          units: qps
+        - uuid: 9dac10715f7a4fad915d2cf8ed2209d2
+          name: 'Unbound: Queries type other per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.28
+          key: unbound.query.other
+          value_type: FLOAT
+          units: qps
+        - uuid: 1711aca72ee043a98d8b76eb6b20766a
+          name: 'Unbound: Queries type PTR per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.17
+          key: unbound.query.ptr
+          value_type: FLOAT
+          units: qps
+        - uuid: 72d47f65eee44d2390d2de7b94fe1ac6
+          name: 'Unbound: Query ratelimited count'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.36
+          key: unbound.query.ratelimited
+          value_type: FLOAT
+          description: 'Количество запросов, ограниченных рейтлимитом (абсолютное значение)'
+        - uuid: d97712e95e164721b250a18eb966f5b7
+          name: 'Unbound: Queries type SOA per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.16
+          key: unbound.query.soa
+          value_type: FLOAT
+          units: qps
+        - uuid: 4cf14188dd7141c7aa1a382c48ff0aae
+          name: 'Unbound: Queries type SPF per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.26
+          key: unbound.query.spf
+          value_type: FLOAT
+          units: qps
+        - uuid: ef9275be898549aba2745408a0a9e6c4
+          name: 'Unbound: Queries type SRV per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.21
+          key: unbound.query.srv
+          value_type: FLOAT
+          units: qps
+        - uuid: 12a7cce56dde408d8c5c405415c0b1d5
+          name: 'Unbound: Queries type TXT per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.19
+          key: unbound.query.txt
+          value_type: FLOAT
+          units: qps
+        - uuid: 74fd3cd64b334ee3ac8c621fea3aa8df
+          name: 'Unbound: Answer FORMERR ratio'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.30
+          key: unbound.rcode.formerr
+          value_type: FLOAT
+          units: '%'
+        - uuid: 218b6d6379af4cf9afbc3abdb593fa96
+          name: 'Unbound: Answer NoData ratio'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.35
+          key: unbound.rcode.nodata
+          value_type: FLOAT
+          units: '%'
+          description: 'Доля ответов NODATA в процентах от общего числа запросов'
+        - uuid: f39bd0a0ff6541aaa56be9d78a44c996
+          name: 'Unbound: Answer NOERROR ratio'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.29
+          key: unbound.rcode.noerror
+          value_type: FLOAT
+          units: '%'
+          description: 'Доля ответов NOERROR в процентах от общего числа запросов'
+        - uuid: 7ffc57f0474c4d1f819d60a0143ba349
+          name: 'Unbound: Answer NOTIMPL ratio'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.33
+          key: unbound.rcode.notimpl
+          value_type: FLOAT
+          units: '%'
+        - uuid: 78261689507b407896b658eb1ccd018a
+          name: 'Unbound: Answer NXDOMAIN ratio'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.32
+          key: unbound.rcode.nxdomain
+          value_type: FLOAT
+          units: '%'
+        - uuid: 41a9c87cc6ae40978221ebb37a250198
+          name: 'Unbound: Answer REFUSED ratio'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.34
+          key: unbound.rcode.refused
+          value_type: FLOAT
+          units: '%'
+        - uuid: 415ea998b7564f76b639888869a04354
+          name: 'Unbound: Answer SERVFAIL ratio'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.31
+          key: unbound.rcode.servfail
+          value_type: FLOAT
+          units: '%'
+          triggers:
+            - uuid: 7d315a3bcad04f839acc58b840acf7e0
+              expression: 'avg(/Template App Unbound SNMP/unbound.rcode.servfail,5m)>{$UNBOUND.SERVFAIL.MAX}'
+              name: 'Unbound: High SERVFAIL rate (> {$UNBOUND.SERVFAIL.MAX} %)'
+              priority: WARNING
+              description: 'Высокий процент ответов SERVFAIL - возможны проблемы с разрешением имён'
+        - uuid: 34169ed2a7af4f0e81a9b8e368170dbe
+          name: 'Unbound: Request list average'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.8
+          key: unbound.requestlist.avg
+          value_type: FLOAT
+          description: 'Средний размер очереди запросов'
+        - uuid: d16e4e1f6b084490877659d04c836bf8
+          name: 'Unbound: Request list current all'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.12
+          key: unbound.requestlist.current.all
+          value_type: FLOAT
+          description: 'Текущий размер очереди запросов (все)'
+        - uuid: 90153780b2ed4583aa550c08fc7d76f5
+          name: 'Unbound: Request list current user'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.13
+          key: unbound.requestlist.current.user
+          value_type: FLOAT
+          description: 'Текущий размер очереди запросов (пользовательские)'
+        - uuid: fed86d7ff54d467e97c2d6bda3888aa3
+          name: 'Unbound: Request list exceeded per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.11
+          key: unbound.requestlist.exceeded
+          value_type: FLOAT
+          units: qps
+          description: 'Отброшенные запросы из-за переполнения очереди (скорость)'
+          triggers:
+            - uuid: 3ec0e6280d2c4183a158dfd177d5c544
+              expression: 'avg(/Template App Unbound SNMP/unbound.requestlist.exceeded,5m)>{$UNBOUND.REQUESTLIST.EXCEEDED.MAX}'
+              name: 'Unbound: Request list exceeded (запросы отбрасываются)'
+              priority: WARNING
+              description: 'Очередь запросов переполнена, запросы отбрасываются'
+        - uuid: 5c9bbed020a344c0a89b12e019a5276f
+          name: 'Unbound: Request list max'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.9
+          key: unbound.requestlist.max
+          value_type: FLOAT
+          description: 'Максимальный размер очереди запросов'
+        - uuid: 6078674afd574e51a2990c5ba221019e
+          name: 'Unbound: Request list overwritten per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.10
+          key: unbound.requestlist.overwritten
+          value_type: FLOAT
+          units: qps
+          description: 'Перезаписанные запросы в очереди (скорость)'
+        - uuid: 6de89fdfcabb4219b91e6a43a4aa6faa
+          name: 'Unbound: SNMP availability (sysDescr)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.1.0
+          key: unbound.snmp.sysdescr
+          delay: 5m
+          value_type: CHAR
+          description: 'System description - индикатор доступности SNMP'
+        - uuid: 974f9517f84142a1895cd419f308b9db
+          name: 'Unbound: Prefetch per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.5
+          key: unbound.total.prefetch
+          value_type: FLOAT
+          units: qps
+          description: 'Prefetch-запросы (скорость)'
+        - uuid: 932a8deefa354ab7b8bfcec00caec70c
+          name: 'Unbound: Total queries per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.1
+          key: unbound.total.queries
+          value_type: FLOAT
+          units: qps
+          description: 'Общее количество запросов (скорость, в секунду)'
+          triggers:
+            - uuid: 1dae4cbddc7443ea828238007e415a13
+              expression: 'nodata(/Template App Unbound SNMP/unbound.total.queries,10m)=1'
+              name: 'Unbound: No data received for 10m'
+              priority: WARNING
+              description: 'SNMP-данные не поступают от Unbound в течение 10 минут'
+        - uuid: 6b4a4fc869b64fef896a5b3577e85fe1
+          name: 'Unbound: IP rate limited queries per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.2
+          key: unbound.total.queries.ipratelimited
+          value_type: FLOAT
+          units: qps
+          description: 'Запросы, ограниченные по IP-рейтлимиту (скорость)'
+        - uuid: a7b08a5226124070bd7e94d7c493b6f2
+          name: 'Unbound: Recursive replies per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.7
+          key: unbound.total.recursivereplies
+          value_type: FLOAT
+          units: qps
+          description: 'Рекурсивные ответы (скорость)'
+        - uuid: 88f15d1edf994a26b2f9c7953fde3567
+          name: 'Unbound: Zero TTL replies per second'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.40280.100.6
+          key: unbound.total.zerottl
+          value_type: FLOAT
+          units: qps
+          description: 'Ответы с нулевым TTL (скорость)'
+      tags:
+        - tag: class
+          value: app
+        - tag: target
+          value: unbound
+      macros:
+        - macro: '{$UNBOUND.CACHEMISS.MAX}'
+          value: '100'
+          description: 'Максимальный процент промахов кэша'
+        - macro: '{$UNBOUND.REQUESTLIST.EXCEEDED.MAX}'
+          value: '0.1'
+          description: 'Максимальная скорость отброшенных запросов (qps)'
+        - macro: '{$UNBOUND.SERVFAIL.MAX}'
+          value: '5'
+          description: 'Максимальный процент SERVFAIL'
+      dashboards:
+        - uuid: 969ed208fbb145cf8c2a806f081abc9d
+          name: 'Unbound statistics'
+          display_period: '120'
+          pages:
+            - widgets:
+                - type: graph
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'Template App Unbound SNMP'
+                        name: 'Unbound: Queries overview'
+                    - type: STRING
+                      name: reference
+                      value: JHPVU
+                - type: graph
+                  'y': '5'
+                  width: '36'
+                  height: '8'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'Template App Unbound SNMP'
+                        name: 'Unbound: Query types'
+                    - type: STRING
+                      name: reference
+                      value: SJTBV
+                - type: graph
+                  'y': '13'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'Template App Unbound SNMP'
+                        name: 'Unbound: Cache ratios'
+                    - type: STRING
+                      name: reference
+                      value: LHYCP
+                - type: graph
+                  x: '36'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'Template App Unbound SNMP'
+                        name: 'Unbound: Request list'
+                    - type: STRING
+                      name: reference
+                      value: ACSND
+                - type: graph
+                  x: '36'
+                  'y': '5'
+                  width: '36'
+                  height: '8'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'Template App Unbound SNMP'
+                        name: 'Unbound: Answer rcodes'
+                    - type: STRING
+                      name: reference
+                      value: OEWCK
+  graphs:
+    - uuid: 17ecbab063d74e7ab81ef86d9f76a9f6
+      name: 'Unbound: Answer rcodes'
+      graph_items:
+        - color: '008000'
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.rcode.noerror
+        - sortorder: '1'
+          color: 00FFFF
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.rcode.formerr
+        - sortorder: '2'
+          color: FF0000
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.rcode.servfail
+        - sortorder: '3'
+          color: 0000FF
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.rcode.nxdomain
+        - sortorder: '4'
+          color: A52A2A
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.rcode.notimpl
+        - sortorder: '5'
+          color: FFA500
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.rcode.refused
+        - sortorder: '6'
+          color: FFFF00
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.rcode.nodata
+    - uuid: 8eaa5cec143b4a41b5500a14450b1317
+      name: 'Unbound: Cache counts'
+      graph_items:
+        - color: 1A7C11
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.cache.msg.count
+        - sortorder: '1'
+          color: 2196F3
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.cache.rrset.count
+        - sortorder: '2'
+          color: FF4000
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.cache.infra.count
+        - sortorder: '3'
+          color: 9C27B0
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.cache.key.count
+    - uuid: a76d8f3b1c9147ffa24cf90dd56b051f
+      name: 'Unbound: Cache ratios'
+      graph_items:
+        - color: 1A7C11
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.cache.hit.ratio
+        - sortorder: '1'
+          color: FF4000
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.cache.miss.ratio
+    - uuid: 2a4303d0e3ad4c72892a36fc1b8a9f1c
+      name: 'Unbound: Queries overview'
+      graph_items:
+        - color: 1A7C11
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.total.queries
+        - sortorder: '1'
+          color: 2196F3
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.total.prefetch
+        - sortorder: '2'
+          color: FF4000
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.total.recursivereplies
+    - uuid: bb9953e6ab37429095431fcfb24400cc
+      name: 'Unbound: Query types'
+      graph_items:
+        - color: FF0000
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.query.a
+        - sortorder: '1'
+          color: 00FFFF
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.query.ns
+        - sortorder: '2'
+          color: 0000FF
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.query.soa
+        - sortorder: '3'
+          color: '800080'
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.query.ptr
+        - sortorder: '4'
+          color: A52A2A
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.query.mx
+        - sortorder: '5'
+          color: FFFF00
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.query.txt
+        - sortorder: '6'
+          color: FF7F50
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.query.aaaa
+        - sortorder: '7'
+          color: '008000'
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.query.srv
+        - sortorder: '8'
+          color: FF00FF
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.query.spf
+        - sortorder: '9'
+          color: FFA500
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.query.any
+        - sortorder: '10'
+          color: 9E9E9E
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.query.other
+    - uuid: e10bb901bc504570915028b9ba836322
+      name: 'Unbound: Request list'
+      graph_items:
+        - color: 2196F3
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.requestlist.avg
+        - sortorder: '1'
+          color: FF4000
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.requestlist.max
+        - sortorder: '2'
+          color: 9C27B0
+          item:
+            host: 'Template App Unbound SNMP'
+            key: unbound.requestlist.current.all

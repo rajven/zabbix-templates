@@ -1,0 +1,427 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7df96b18c230490a9a0a9e2307226338
+      name: Templates
+  templates:
+    - uuid: 6f031c3b4f1444e5906d2fb7856206ec
+      template: 'Template Printer SNMP'
+      name: 'Template Printer SNMP'
+      description: |
+        Мониторинг SNMP-принтеров. Аналог check_snmp_printer из Nagios:
+        - Модель, серийный номер, счётчик страниц
+        - Общий статус принтера (hrPrinterStatus)
+        - Дисплей
+        - Автоматический LLD расходников (тонеры, барабаны, ...) с уровнем в %
+        - Автоматический LLD лотков с уровнем бумаги в %
+        - Декодирование Hex-STRING в именах (кириллица и т.д.)
+        Использует Printer-MIB (RFC 3805) и HOST-RESOURCES-MIB.
+      groups:
+        - name: Templates
+      items:
+        - uuid: 54242448f84c4bae88c3e0fb34fa6c4f
+          name: 'Printer: Consumables Raw SNMP Data'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.2.1.43.11.1.1.3.1,1.3.6.1.2.1.43.11.1.1.5.1,1.3.6.1.2.1.43.11.1.1.6.1,1.3.6.1.2.1.43.11.1.1.8.1,1.3.6.1.2.1.43.11.1.1.9.1]'
+          key: printer.consum.raw
+          delay: 30m
+          history: '0'
+          value_type: TEXT
+          description: 'Сырой SNMP walk по таблице расходников (prtMarkerSupplies)'
+          timeout: 30s
+        - uuid: 1e4d99b0372d40718121d24e1fa1ef41
+          name: 'Printer: Display Message'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.43.16.5.1.2.1.1
+          key: printer.display
+          delay: 5m
+          history: 7d
+          value_type: CHAR
+          description: 'Текст на дисплее принтера (prtConsoleDisplayBufferText)'
+        - uuid: 88119b739c59437e84d203b806dce07f
+          name: 'Printer: Model'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.25.3.2.1.3.1
+          key: printer.model
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Модель принтера (hrDeviceDescr)'
+        - uuid: 2666b75ca8c441b794b004c8272aee0a
+          name: 'Printer: Page Count'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.43.10.2.1.4.1.1
+          key: printer.pagecount
+          delay: 1h
+          history: 90d
+          units: pages
+          description: 'Общий счётчик страниц (prtMarkerLifeCount)'
+        - uuid: e4c310df86944e85bd908984925d9099
+          name: 'Printer: Serial Number'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.43.5.1.1.17.1
+          key: printer.serial
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Серийный номер (prtGeneralSerialNumber)'
+        - uuid: 57e60779edb141c69cee7630def71dd4
+          name: 'Printer: Status'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.25.3.5.1.1.1
+          key: printer.status
+          delay: 5m
+          history: 30d
+          description: 'Общий статус принтера (hrPrinterStatus)'
+          valuemap:
+            name: hrPrinterStatus
+          triggers:
+            - uuid: ab4f570e3d134d41a2783bc72b628615
+              expression: 'nodata(/Template Printer SNMP/printer.status,15m)=1'
+              name: 'Printer: no SNMP data for 15m'
+              priority: WARNING
+              description: 'SNMP не отвечает. Проверьте доступность, community, версию SNMP.'
+              manual_close: 'YES'
+            - uuid: 8bba3c7f3919451690010521a4e7e11d
+              expression: 'last(/Template Printer SNMP/printer.status)=1'
+              name: 'Printer: status is "other"'
+              priority: INFO
+              description: 'Принтер сообщает нестандартный статус'
+              manual_close: 'YES'
+            - uuid: 157ef7c3fe3a476eb2ec87435040ceae
+              expression: 'last(/Template Printer SNMP/printer.status)=2'
+              name: 'Printer: status is "unknown"'
+              priority: WARNING
+              description: 'Принтер не может определить свой статус'
+              manual_close: 'YES'
+        - uuid: 514e43d179714b81b11e5a43f2d23a29
+          name: 'Printer: Paper Trays Raw SNMP Data'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.2.1.43.8.2.1.9.1,1.3.6.1.2.1.43.8.2.1.10.1,1.3.6.1.2.1.43.8.2.1.12.1,1.3.6.1.2.1.43.8.2.1.13.1]'
+          key: printer.trays.raw
+          delay: 30m
+          history: '0'
+          value_type: TEXT
+          description: 'Сырой SNMP walk по таблице лотков (prtInput)'
+          timeout: 30s
+      discovery_rules:
+        - uuid: dce87cd1c9054a87b89859f696f56035
+          name: 'Printer Consumables Discovery'
+          type: DEPENDENT
+          key: printer.consumables.discovery
+          description: 'Обнаружение расходных материалов с декодированием Hex-STRING'
+          item_prototypes:
+            - uuid: 268cbdbcba034695894cc18278330dde
+              name: 'Printer: {#CONSUM_NAME} (raw level)'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.43.11.1.1.9.1.{#SNMPINDEX}'
+              key: 'printer.consum.level[{#SNMPINDEX}]'
+              delay: 30m
+              history: 30d
+              value_type: FLOAT
+              description: |
+                Сырой уровень {#CONSUM_NAME}.
+                Тип: {#CONSUM_TYPE}, Единица: {#CONSUM_UNIT}
+                -1 = other, -2 = unknown, -3 = some remains
+            - uuid: b368f4f4bfd249918a1d35d694fd4af5
+              name: 'Printer: {#CONSUM_NAME} (max capacity)'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.43.11.1.1.8.1.{#SNMPINDEX}'
+              key: 'printer.consum.max[{#SNMPINDEX}]'
+              delay: 1h
+              history: 30d
+              value_type: FLOAT
+              description: 'Максимальная ёмкость {#CONSUM_NAME} (-2 = unknown)'
+            - uuid: 83c79ef240bf4b5c8c534a603efe898a
+              name: 'Printer: {#CONSUM_NAME} level %'
+              type: CALCULATED
+              key: 'printer.consum.percent[{#SNMPINDEX}]'
+              delay: 30m
+              history: 30d
+              value_type: FLOAT
+              units: '%'
+              params: '100 * last(//printer.consum.level[{#SNMPINDEX}]) / (last(//printer.consum.max[{#SNMPINDEX}]) + 0.0001)'
+              description: 'Процент остатка {#CONSUM_NAME}'
+          trigger_prototypes:
+            - uuid: 1de96108b85f4bd78e8f29eb965b45a9
+              expression: 'last(/Template Printer SNMP/printer.consum.percent[{#SNMPINDEX}])<{$PRINTER.CONSUM.CRIT:"{#CONSUM_NAME}"} and last(/Template Printer SNMP/printer.consum.percent[{#SNMPINDEX}])>=0 and last(/Template Printer SNMP/printer.consum.max[{#SNMPINDEX}])>0'
+              name: 'Printer: {#CONSUM_NAME} below {$PRINTER.CONSUM.CRIT:"{#CONSUM_NAME}"}%'
+              priority: WARNING
+              description: '{#CONSUM_NAME} на критически низком уровне: {ITEM.VALUE}%'
+              manual_close: 'YES'
+            - uuid: 88ebc7a489dc4b8892a32f14f6ac4f36
+              expression: 'last(/Template Printer SNMP/printer.consum.percent[{#SNMPINDEX}])<{$PRINTER.CONSUM.WARN:"{#CONSUM_NAME}"} and last(/Template Printer SNMP/printer.consum.percent[{#SNMPINDEX}])>={$PRINTER.CONSUM.CRIT:"{#CONSUM_NAME}"} and last(/Template Printer SNMP/printer.consum.max[{#SNMPINDEX}])>0'
+              name: 'Printer: {#CONSUM_NAME} below {$PRINTER.CONSUM.WARN:"{#CONSUM_NAME}"}%'
+              priority: WARNING
+              description: '{#CONSUM_NAME} на низком уровне: {ITEM.VALUE}%'
+              manual_close: 'YES'
+          master_item:
+            key: printer.consum.raw
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  function decodeUtf8(bytes) {
+                    var result = '';
+                    var i = 0;
+                    while (i < bytes.length) {
+                      var b1 = bytes[i];
+                      if (b1 < 0x80) {
+                        result += String.fromCharCode(b1);
+                        i++;
+                      } else if (b1 < 0xE0) {
+                        var b2 = bytes[i+1] || 0;
+                        result += String.fromCharCode(((b1 & 0x1F) << 6) | (b2 & 0x3F));
+                        i += 2;
+                      } else if (b1 < 0xF0) {
+                        var b2 = bytes[i+1] || 0;
+                        var b3 = bytes[i+2] || 0;
+                        result += String.fromCharCode(((b1 & 0x0F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F));
+                        i += 3;
+                      } else {
+                        i += 4;
+                      }
+                    }
+                    return result;
+                  }
+                  
+                  function decodeValue(s) {
+                    if (!s) return '';
+                    s = String(s).trim();
+                    var m = s.match(/^Hex-STRING:\s*(.*)$/i);
+                    if (m) {
+                      var hex = m[1].replace(/\s+/g, '');
+                      var bytes = [];
+                      for (var i = 0; i < hex.length; i += 2) {
+                        var byte = parseInt(hex.substr(i, 2), 16);
+                        if (!isNaN(byte)) bytes.push(byte);
+                      }
+                      return decodeUtf8(bytes).replace(/[\u0000-\u001F\u007F]/g, '').trim();
+                    }
+                    return s.replace(/^["']|["']$/g, '').replace(/^STRING:\s*/i, '').trim();
+                  }
+                  
+                  function parseNum(s) {
+                    if (!s) return '';
+                    s = String(s).trim();
+                    var m = s.match(/^-?\d+$/);
+                    if (m) return s;
+                    m = s.match(/INTEGER:\s*(-?\d+)/i);
+                    if (m) return m[1];
+                    return s.replace(/^[^:]*:\s*/, '').trim();
+                  }
+                  
+                  var lines = value.split('\n');
+                  var consums = {};
+                  
+                  for (var i = 0; i < lines.length; i++) {
+                    var line = lines[i];
+                    var m = line.match(/1\.3\.6\.1\.2\.1\.43\.11\.1\.1\.(\d+)\.1\.(\d+)\s*=\s*(.*)$/);
+                    if (!m) continue;
+                    var col = m[1];
+                    var idx = m[2];
+                    var val = m[3];
+                    
+                    if (!consums[idx]) consums[idx] = {idx: idx};
+                    
+                    if (col === '3') consums[idx].unit = parseNum(val);
+                    if (col === '5') consums[idx].type = parseNum(val);
+                    if (col === '6') consums[idx].name = decodeValue(val);
+                    if (col === '8') consums[idx].max  = parseNum(val);
+                    if (col === '9') consums[idx].level = parseNum(val);
+                  }
+                  
+                  var result = [];
+                  for (var idx in consums) {
+                    var c = consums[idx];
+                    if (!c.level) continue;
+                    var displayName = (c.name && c.name !== '') ? c.name : ('Consumable ' + idx);
+                    result.push({
+                      '{#SNMPINDEX}': idx,
+                      '{#CONSUM_NAME}': displayName,
+                      '{#CONSUM_TYPE}': c.type || '',
+                      '{#CONSUM_UNIT}': c.unit || ''
+                    });
+                  }
+                  return JSON.stringify(result);
+        - uuid: 428248bfe7e041ea9fd6dca4aa3ddc09
+          name: 'Printer Paper Trays Discovery'
+          type: DEPENDENT
+          key: printer.trays.discovery
+          status: DISABLED
+          description: 'Обнаружение лотков бумаги с декодированием Hex-STRING'
+          item_prototypes:
+            - uuid: 5372a0e1e4cf4af1aff64464287649c8
+              name: 'Printer: {#TRAY_NAME} ({#TRAY_MEDIA}) raw level'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.43.8.2.1.10.1.{#SNMPINDEX}'
+              key: 'printer.tray.level[{#SNMPINDEX}]'
+              delay: 30m
+              history: 30d
+              value_type: FLOAT
+              units: sheets
+              description: |
+                Листов в лотке {#TRAY_NAME} ({#TRAY_MEDIA}).
+                -1 = other, -2 = unknown, -3 = some remains
+              trigger_prototypes:
+                - uuid: d2c1ab9789ca4384ae43e86b8d57fea3
+                  expression: 'last(/Template Printer SNMP/printer.tray.level[{#SNMPINDEX}])=0'
+                  name: 'Printer: {#TRAY_NAME} ({#TRAY_MEDIA}) is EMPTY'
+                  priority: INFO
+                  description: 'Лоток {#TRAY_NAME} ({#TRAY_MEDIA}) пуст — добавьте бумагу.'
+                  manual_close: 'YES'
+            - uuid: 7c7ec6c4940d498486639974cfb0f554
+              name: 'Printer: {#TRAY_NAME} ({#TRAY_MEDIA}) max capacity'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.43.8.2.1.9.1.{#SNMPINDEX}'
+              key: 'printer.tray.max[{#SNMPINDEX}]'
+              delay: 1h
+              history: 30d
+              value_type: FLOAT
+              units: sheets
+              description: 'Максимальная ёмкость лотка {#TRAY_NAME}'
+            - uuid: b4278bf0321949f7a51790877429c9e2
+              name: 'Printer: {#TRAY_NAME} ({#TRAY_MEDIA}) level %'
+              type: CALCULATED
+              key: 'printer.tray.percent[{#SNMPINDEX}]'
+              delay: 30m
+              history: 30d
+              value_type: FLOAT
+              units: '%'
+              params: '100 * last(//printer.tray.level[{#SNMPINDEX}]) / (last(//printer.tray.max[{#SNMPINDEX}]) + 0.0001)'
+              description: 'Процент заполнения лотка {#TRAY_NAME}'
+          trigger_prototypes:
+            - uuid: 79a2fbbdf0be4e03b8693a4437f7bc4b
+              expression: 'last(/Template Printer SNMP/printer.tray.percent[{#SNMPINDEX}])<{$PRINTER.TRAY.CRIT:"{#TRAY_NAME}"} and last(/Template Printer SNMP/printer.tray.percent[{#SNMPINDEX}])>=0 and last(/Template Printer SNMP/printer.tray.max[{#SNMPINDEX}])>0'
+              name: 'Printer: {#TRAY_NAME} ({#TRAY_MEDIA}) below {$PRINTER.TRAY.CRIT:"{#TRAY_NAME}"}%'
+              priority: INFO
+              description: 'В лотке {#TRAY_NAME} ({#TRAY_MEDIA}) критически мало бумаги: {ITEM.VALUE}%'
+              manual_close: 'YES'
+            - uuid: 96cae68f3e2447fcbbe703e2b506f410
+              expression: 'last(/Template Printer SNMP/printer.tray.percent[{#SNMPINDEX}])<{$PRINTER.TRAY.WARN:"{#TRAY_NAME}"} and last(/Template Printer SNMP/printer.tray.percent[{#SNMPINDEX}])>={$PRINTER.TRAY.CRIT:"{#TRAY_NAME}"} and last(/Template Printer SNMP/printer.tray.max[{#SNMPINDEX}])>0'
+              name: 'Printer: {#TRAY_NAME} ({#TRAY_MEDIA}) below {$PRINTER.TRAY.WARN:"{#TRAY_NAME}"}%'
+              priority: INFO
+              description: 'В лотке {#TRAY_NAME} ({#TRAY_MEDIA}) мало бумаги: {ITEM.VALUE}%'
+              manual_close: 'YES'
+          master_item:
+            key: printer.trays.raw
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  function decodeUtf8(bytes) {
+                    var result = '';
+                    var i = 0;
+                    while (i < bytes.length) {
+                      var b1 = bytes[i];
+                      if (b1 < 0x80) {
+                        result += String.fromCharCode(b1);
+                        i++;
+                      } else if (b1 < 0xE0) {
+                        var b2 = bytes[i+1] || 0;
+                        result += String.fromCharCode(((b1 & 0x1F) << 6) | (b2 & 0x3F));
+                        i += 2;
+                      } else if (b1 < 0xF0) {
+                        var b2 = bytes[i+1] || 0;
+                        var b3 = bytes[i+2] || 0;
+                        result += String.fromCharCode(((b1 & 0x0F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F));
+                        i += 3;
+                      } else {
+                        i += 4;
+                      }
+                    }
+                    return result;
+                  }
+                  
+                  function decodeValue(s) {
+                    if (!s) return '';
+                    s = String(s).trim();
+                    var m = s.match(/^Hex-STRING:\s*(.*)$/i);
+                    if (m) {
+                      var hex = m[1].replace(/\s+/g, '');
+                      var bytes = [];
+                      for (var i = 0; i < hex.length; i += 2) {
+                        var byte = parseInt(hex.substr(i, 2), 16);
+                        if (!isNaN(byte)) bytes.push(byte);
+                      }
+                      return decodeUtf8(bytes).replace(/[\u0000-\u001F\u007F]/g, '').trim();
+                    }
+                    return s.replace(/^["']|["']$/g, '').replace(/^STRING:\s*/i, '').trim();
+                  }
+                  
+                  function parseNum(s) {
+                    if (!s) return '';
+                    s = String(s).trim();
+                    var m = s.match(/^-?\d+$/);
+                    if (m) return s;
+                    m = s.match(/INTEGER:\s*(-?\d+)/i);
+                    if (m) return m[1];
+                    return s.replace(/^[^:]*:\s*/, '').trim();
+                  }
+                  
+                  var lines = value.split('\n');
+                  var trays = {};
+                  
+                  for (var i = 0; i < lines.length; i++) {
+                    var line = lines[i];
+                    var m = line.match(/1\.3\.6\.1\.2\.1\.43\.8\.2\.1\.(\d+)\.1\.(\d+)\s*=\s*(.*)$/);
+                    if (!m) continue;
+                    var col = m[1];
+                    var idx = m[2];
+                    var val = m[3];
+                    
+                    if (!trays[idx]) trays[idx] = {idx: idx};
+                    
+                    if (col === '9')  trays[idx].max   = parseNum(val);
+                    if (col === '10') trays[idx].level = parseNum(val);
+                    if (col === '12') trays[idx].media = decodeValue(val);
+                    if (col === '13') trays[idx].name  = decodeValue(val);
+                  }
+                  
+                  var result = [];
+                  for (var idx in trays) {
+                    var t = trays[idx];
+                    if (!t.level) continue;
+                    var displayName = (t.name && t.name !== '') ? t.name : ('Tray ' + idx);
+                    var mediaName = (t.media && t.media !== '') ? t.media : '';
+                    result.push({
+                      '{#SNMPINDEX}': idx,
+                      '{#TRAY_NAME}': displayName,
+                      '{#TRAY_MEDIA}': mediaName
+                    });
+                  }
+                  return JSON.stringify(result);
+      tags:
+        - tag: class
+          value: printer
+        - tag: device-type
+          value: printer
+        - tag: target
+          value: standart_printer
+      macros:
+        - macro: '{$PRINTER.CONSUM.CRIT}'
+          value: '5'
+          description: 'Порог CRITICAL для расходников (по умолчанию, %)'
+        - macro: '{$PRINTER.CONSUM.WARN}'
+          value: '20'
+          description: 'Порог WARNING для расходников (по умолчанию, %)'
+        - macro: '{$PRINTER.TRAY.CRIT}'
+          value: '5'
+          description: 'Порог CRITICAL для лотков (по умолчанию, %)'
+        - macro: '{$PRINTER.TRAY.WARN}'
+          value: '15'
+          description: 'Порог WARNING для лотков (по умолчанию, %)'
+      valuemaps:
+        - uuid: 7ee52a0da5964e7fa9f6d1e59c84ac9c
+          name: hrPrinterStatus
+          mappings:
+            - value: '1'
+              newvalue: other
+            - value: '2'
+              newvalue: unknown
+            - value: '3'
+              newvalue: idle
+            - value: '4'
+              newvalue: printing
+            - value: '5'
+              newvalue: warmup

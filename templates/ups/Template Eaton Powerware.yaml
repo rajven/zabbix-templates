@@ -1,0 +1,517 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 0ac9ec4bbb284b15909d95294f81c493
+      name: Templates/Power
+  templates:
+    - uuid: 38bf9f32ac5441e09c89dc44e708c454
+      template: Template_Eaton_Powerware
+      name: 'Template Eaton Powerware'
+      description: 'Production-optimized Eaton XUPS-MIB template for Zabbix 7.0.x.'
+      groups:
+        - name: Templates/Power
+      items:
+        - uuid: 14f61f1f762e4dfa8f12eb7d48d66018
+          name: 'Battery ABM status'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.1.2.5.0
+          key: eaton.xups.battery.abmstatus
+          delay: 60s
+          valuemap:
+            name: 'Eaton XUPS: ABM status'
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: 7deb7375a5644f01b076179db6bc39e6
+              expression: last(/Template_Eaton_Powerware/eaton.xups.battery.abmstatus)=2
+              name: 'UPS: Battery is discharging'
+              priority: AVERAGE
+              description: 'UPS is running on battery power (ABM status = batteryDischarging).'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Eaton_Powerware/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: battery
+        - uuid: 5f9fbd71a51c4c8f8f55d58a8f681af6
+          name: 'Battery capacity'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.1.2.4.0
+          key: eaton.xups.battery.capacity
+          delay: 60s
+          units: '%'
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: a252239d928e4afb91612fdeb66d406a
+              expression: 'last(/Template_Eaton_Powerware/eaton.xups.battery.capacity)<{$UPS_CHARGE_CRIT}'
+              name: 'UPS: Battery capacity is low'
+              priority: AVERAGE
+              description: 'Battery charge dropped below {$UPS_CHARGE_CRIT}%.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Eaton_Powerware/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: battery
+        - uuid: 44aeafa0a44346d0be648fa760580b61
+          name: 'Battery runtime remaining'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.1.2.1.0
+          key: eaton.xups.battery.runtime
+          delay: 60s
+          units: s
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: 83aee1a8ea5e4898b37c4d25eb44ae5d
+              expression: 'last(/Template_Eaton_Powerware/eaton.xups.battery.runtime)<({$UPS_MIN_REMAIN_CRIT}*60)'
+              name: 'UPS: Battery runtime CRITICAL'
+              priority: DISASTER
+              description: 'Remaining runtime is below the critical threshold ({$UPS_MIN_REMAIN_CRIT} min).'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Eaton_Powerware/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: battery
+            - uuid: eb64a7ba7c5645ecbaac46ba0e1759f6
+              expression: 'last(/Template_Eaton_Powerware/eaton.xups.battery.runtime)<600 and last(/Template_Eaton_Powerware/eaton.xups.battery.runtime)>=({$UPS_MIN_REMAIN_CRIT}*60)'
+              name: 'UPS: Battery runtime WARNING'
+              priority: AVERAGE
+              description: 'Remaining runtime is below 10 minutes but above critical threshold.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Eaton_Powerware/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+                - name: 'UPS: Battery runtime CRITICAL'
+                  expression: 'last(/Template_Eaton_Powerware/eaton.xups.battery.runtime)<({$UPS_MIN_REMAIN_CRIT}*60)'
+              tags:
+                - tag: component
+                  value: battery
+        - uuid: 7a1f76a5d54c445c99c5466d44d624c6
+          name: 'Battery test status'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.1.8.2.0
+          key: eaton.xups.battery.teststatus
+          delay: 60s
+          valuemap:
+            name: 'Eaton XUPS: Test battery status'
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: e0d01b42d2344f958c637c7eea8cd65c
+              expression: last(/Template_Eaton_Powerware/eaton.xups.battery.teststatus)=3
+              name: 'UPS: Battery test FAILED'
+              priority: HIGH
+              description: 'Last battery self-test has failed (doneAndError). Battery replacement may be required.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Eaton_Powerware/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: battery
+        - uuid: 3dcdf24e9e364f389faee2a1af18dd44
+          name: 'Ambient temperature (integrated)'
+          type: SNMP_AGENT
+          snmp_oid: .1.3.6.1.4.1.534.1.6.1.0
+          key: eaton.xups.env.ambient.temp
+          delay: 5m
+          units: °C
+          tags:
+            - tag: component
+              value: environment
+        - uuid: e744183f42414620a3941e06838dde18
+          name: 'UPS manufacturer (inventory)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.1.1.1.0
+          key: eaton.xups.ident.manufacturer
+          delay: 6h
+          value_type: TEXT
+          inventory_link: VENDOR
+          tags:
+            - tag: component
+              value: identity
+        - uuid: ccdaec628f754dc6b309363cbd11524b
+          name: 'UPS model (inventory)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.1.1.2.0
+          key: eaton.xups.ident.model
+          delay: 6h
+          value_type: TEXT
+          inventory_link: MODEL
+          tags:
+            - tag: component
+              value: identity
+        - uuid: f4f520c8661c4440a643f4d186bab632
+          name: 'Input average voltage'
+          type: SNMP_AGENT
+          snmp_oid: .1.3.6.1.2.1.33.1.3.3.1.3.1
+          key: eaton.xups.input.avg.voltage
+          delay: 60s
+          units: V
+          tags:
+            - tag: component
+              value: input
+        - uuid: d16624d9813949b5858cdd9e9d49ec2f
+          name: 'Input source'
+          type: SNMP_AGENT
+          snmp_oid: .1.3.6.1.4.1.534.1.3.5.0
+          key: eaton.xups.input.source
+          delay: 60s
+          valuemap:
+            name: 'Eaton XUPS: InputSource'
+          tags:
+            - tag: component
+              value: input
+          triggers:
+            - uuid: 233e8f1027a9457781c1487f01cfbb73
+              expression: 'min(/Template_Eaton_Powerware/eaton.xups.input.source,1m)<>3'
+              name: 'UPS: Input source failure'
+              priority: DISASTER
+              description: 'Input source is not primaryUtility. Utility input may be bad or missing.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Eaton_Powerware/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: input
+            - uuid: 3527ea851bdd4c8d83814ea9f2822f10
+              expression: last(/Template_Eaton_Powerware/eaton.xups.input.source)=4
+              name: 'UPS: On input bypass'
+              priority: AVERAGE
+              description: 'UPS input is on bypass feed.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Eaton_Powerware/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: input
+        - uuid: 87c46659687341a9b6d854589e38db4e
+          name: 'Output average voltage'
+          type: SNMP_AGENT
+          snmp_oid: .1.3.6.1.2.1.33.1.4.4.1.2.1
+          key: eaton.xups.output.avg.voltage
+          delay: 60s
+          units: V
+          tags:
+            - tag: component
+              value: output
+        - uuid: 259d87c32b3e4baeae86543206b8f74b
+          name: 'Output load'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.1.4.1.0
+          key: eaton.xups.output.load
+          delay: 60s
+          units: '%'
+          tags:
+            - tag: component
+              value: output
+        - uuid: c2b1068221c44e258c0af25e66310f59
+          name: 'Output source'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.1.4.5.0
+          key: eaton.xups.output.source
+          delay: 60s
+          valuemap:
+            name: 'Eaton XUPS: Output source'
+          tags:
+            - tag: component
+              value: output
+          triggers:
+            - uuid: 0ebfffd595084661ad1d589f772f9557
+              expression: last(/Template_Eaton_Powerware/eaton.xups.output.source)=4
+              name: 'UPS: On automatic bypass (output)'
+              priority: AVERAGE
+              description: 'UPS output is on automatic bypass.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Eaton_Powerware/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: output
+            - uuid: 1e47e26435e042d6ae52578ea0b9fb4e
+              expression: last(/Template_Eaton_Powerware/eaton.xups.output.source)=5
+              name: 'UPS: On battery (output)'
+              priority: HIGH
+              description: 'UPS output is powered by battery.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Eaton_Powerware/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: output
+            - uuid: 3f6273b928a5461aac605838efc1faa2
+              expression: last(/Template_Eaton_Powerware/eaton.xups.output.source)=11
+              name: 'UPS: On manual bypass (output)'
+              priority: INFO
+              description: 'UPS output is on manual/maintenance bypass.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Eaton_Powerware/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: output
+        - uuid: 2e60778d91334389ae73ecff2634f3bf
+          name: 'Output total VA'
+          type: SNMP_AGENT
+          snmp_oid: .1.3.6.1.2.1.33.1.4.4.1.4.1
+          key: eaton.xups.output.total.power
+          delay: 60s
+          units: VA
+          tags:
+            - tag: component
+              value: output
+        - uuid: bccc036303ff48258c01d1a2bf560712
+          name: 'System contact (inventory)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.4.0
+          key: system.contact
+          delay: 12h
+          value_type: TEXT
+          inventory_link: CONTACT
+          tags:
+            - tag: component
+              value: identity
+        - uuid: 14fb9d209dd74a1181d11c1aa3cf6865
+          name: 'System hostname (sysName) (inventory Alias)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.5.0
+          key: system.hostname
+          delay: 6h
+          value_type: TEXT
+          inventory_link: ALIAS
+          tags:
+            - tag: component
+              value: identity
+          triggers:
+            - uuid: 4712813434784db081f4e61c34c84461
+              expression: change(/Template_Eaton_Powerware/system.hostname)>0
+              name: 'UPS: Hostname was changed'
+              priority: INFO
+              description: 'UPS hostname (sysName) has changed.'
+              tags:
+                - tag: component
+                  value: system
+        - uuid: 5c101ecd306e4f159473c1b3ea32f41c
+          name: 'System label (sysDescr) (inventory Name)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.1.0
+          key: system.label
+          delay: 6h
+          value_type: TEXT
+          inventory_link: NAME
+          tags:
+            - tag: component
+              value: identity
+        - uuid: 68616fd44fe94b768c6fc58c2d694e7d
+          name: 'System location (inventory)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.6.0
+          key: system.location
+          delay: 12h
+          value_type: TEXT
+          inventory_link: LOCATION
+          tags:
+            - tag: component
+              value: identity
+        - uuid: d1ca19fc7d8843bb990dbb5995b5cdd4
+          name: 'System uptime'
+          type: SNMP_AGENT
+          snmp_oid: 'SNMPv2-MIB::sysUpTime.0'
+          key: system.uptime
+          delay: 60s
+          units: uptime
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.01'
+          tags:
+            - tag: component
+              value: system
+          triggers:
+            - uuid: a73949c2f49a48e7b0ef00ad95aee477
+              expression: last(/Template_Eaton_Powerware/system.uptime)<600
+              name: 'UPS: Has just been restarted'
+              priority: INFO
+              description: 'UPS uptime is less than 10 minutes, indicating a recent restart.'
+              tags:
+                - tag: component
+                  value: system
+        - uuid: cdb18bb494ce45749c5f9d585ee85757
+          name: 'UPS firmware version (RFC1628) (inventory Software full)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.33.1.1.3.0
+          key: ups.ident.firmware
+          delay: 12h
+          value_type: TEXT
+          description: 'Firmware version from standard UPS-MIB (RFC1628 upsIdentFirmwareVersion). Preferred over vendor OIDs.'
+          inventory_link: SOFTWARE_FULL
+          tags:
+            - tag: component
+              value: identity
+        - uuid: b0993c3f7942434782ba77cc130032ce
+          name: 'SNMP availability'
+          type: INTERNAL
+          key: 'zabbix[host,snmp,available]'
+          history: 7d
+          trends: '0'
+          description: 'Zabbix internal availability of SNMP interface: 0=not available,1=available,2=unknown.'
+          tags:
+            - tag: component
+              value: status
+          triggers:
+            - uuid: 99d967de1cbc4f90affb2f1152cf7cfa
+              expression: 'max(/Template_Eaton_Powerware/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+              priority: HIGH
+              description: 'SNMP data collection is unavailable. The problem is recovered when SNMP availability is restored.'
+              manual_close: 'YES'
+              tags:
+                - tag: component
+                  value: status
+      tags:
+        - tag: class
+          value: power
+        - tag: device-type
+          value: ups
+        - tag: target
+          value: eaton-powerware
+        - tag: target
+          value: eaton-powerware-9130
+      macros:
+        - macro: '{$SNMP.RECOVERY}'
+          value: 2m
+        - macro: '{$SNMP.TIMEOUT}'
+          value: 5m
+        - macro: '{$UPS_CHARGE_CRIT}'
+          value: '10'
+        - macro: '{$UPS_MIN_REMAIN_CRIT}'
+          value: '5'
+      valuemaps:
+        - uuid: 3b7ba57c3aab432ebbec085920c1a312
+          name: 'Eaton XUPS: ABM status'
+          mappings:
+            - value: '1'
+              newvalue: batteryCharging
+            - value: '2'
+              newvalue: batteryDischarging
+            - value: '3'
+              newvalue: batteryFloating
+            - value: '4'
+              newvalue: batteryResting
+            - value: '5'
+              newvalue: unknown
+            - value: '6'
+              newvalue: batteryDisconnected
+            - value: '7'
+              newvalue: batteryUnderTest
+            - value: '8'
+              newvalue: checkBattery
+        - uuid: c9408804aac24c9b8a260c7041f334b2
+          name: 'Eaton XUPS: InputSource'
+          mappings:
+            - value: '1'
+              newvalue: other
+            - value: '2'
+              newvalue: none
+            - value: '3'
+              newvalue: primaryUtility
+            - value: '4'
+              newvalue: bypassFeed
+            - value: '5'
+              newvalue: secondaryUtility
+            - value: '6'
+              newvalue: generator
+            - value: '7'
+              newvalue: flywheel
+            - value: '8'
+              newvalue: fuelcell
+        - uuid: 8b0dd08142b043a69d95f41845e218a7
+          name: 'Eaton XUPS: Output source'
+          mappings:
+            - value: '1'
+              newvalue: other
+            - value: '2'
+              newvalue: none
+            - value: '3'
+              newvalue: normal
+            - value: '4'
+              newvalue: bypass
+            - value: '5'
+              newvalue: battery
+            - value: '6'
+              newvalue: booster
+            - value: '7'
+              newvalue: reducer
+            - value: '8'
+              newvalue: parallelCapacity
+            - value: '9'
+              newvalue: parallelRedundant
+            - value: '10'
+              newvalue: highEfficiencyMode
+            - value: '11'
+              newvalue: maintenanceBypass
+            - value: '12'
+              newvalue: essMode
+        - uuid: d5609bc42a7b4c6298bfc68c5e693b1f
+          name: 'Eaton XUPS: Test battery status'
+          mappings:
+            - value: '1'
+              newvalue: doneAndPassed
+            - value: '2'
+              newvalue: doneAndWarning
+            - value: '3'
+              newvalue: doneAndError
+            - value: '4'
+              newvalue: inProgress
+            - value: '5'
+              newvalue: notInitiated
+            - value: '6'
+              newvalue: aborted
+  graphs:
+    - uuid: e65519103b264eb88f2f8c1962699b4c
+      name: 'UPS Ambient temperature'
+      graph_items:
+        - color: FF6600
+          item:
+            host: Template_Eaton_Powerware
+            key: eaton.xups.env.ambient.temp
+    - uuid: df4b67967d61442d9d0540153405777a
+      name: 'UPS Battery runtime remaining'
+      graph_items:
+        - color: AA00AA
+          item:
+            host: Template_Eaton_Powerware
+            key: eaton.xups.battery.runtime
+    - uuid: b28a56e47d5946d8a1b41b773b2d25fa
+      name: 'UPS Input average voltage'
+      graph_items:
+        - color: FF0000
+          item:
+            host: Template_Eaton_Powerware
+            key: eaton.xups.input.avg.voltage
+    - uuid: 309745178eb94b9cbce21a3fe8846fce
+      name: 'UPS Output average voltage'
+      graph_items:
+        - color: 0000FF
+          item:
+            host: Template_Eaton_Powerware
+            key: eaton.xups.output.avg.voltage
+    - uuid: 09de7d4a0c0b47b5a90d163785196ccb
+      name: 'UPS Output load'
+      graph_items:
+        - color: FF9900
+          item:
+            host: Template_Eaton_Powerware
+            key: eaton.xups.output.load
+    - uuid: d32b8a98259d46d3a6112829808ae63d
+      name: 'UPS Output watts'
+      graph_items:
+        - color: 00AA00
+          item:
+            host: Template_Eaton_Powerware
+            key: eaton.xups.output.total.power

@@ -1,0 +1,208 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7df96b18c230490a9a0a9e2307226338
+      name: Templates
+  templates:
+    - uuid: df44181095234db98c5ebbc1cb0c1faf
+      template: 'Template MegaRAID LD'
+      name: 'Template MegaRAID LD'
+      description: |
+        Мониторинг логических томов MegaRAID через storcli.
+        Требует UserParameter: megaraid.ld.json
+        Требует sudo для запуска storcli от имени zabbix.
+      groups:
+        - name: Templates
+      items:
+        - uuid: aed5c429e1ec400b95b9bf55ae0ea2e5
+          name: 'MegaRAID: Degraded Logical Drives'
+          type: DEPENDENT
+          key: megaraid.ld.degraded
+          history: 30d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.degraded
+          master_item:
+            key: megaraid.ld.json
+          triggers:
+            - uuid: 3a0f0590ea0d4a02870efabb3f2a2b9d
+              expression: 'last(/Template MegaRAID LD/megaraid.ld.degraded)>0'
+              name: 'MegaRAID: {ITEM.VALUE} degraded LD(s) detected'
+              priority: HIGH
+              description: 'Обнаружен один или более логических томов в состоянии Degraded. Требуется замена неисправного диска.'
+              manual_close: 'YES'
+        - uuid: 03c84e17fc98443cb8c61a06b7f6fad8
+          name: 'MegaRAID LD: Raw JSON Data'
+          key: megaraid.ld.json
+          delay: 15m
+          history: '0'
+          value_type: TEXT
+          description: 'Сырой JSON с данными о логических томах MegaRAID'
+          triggers:
+            - uuid: 4baa9ef78387429da2bb1758f174512c
+              expression: 'nodata(/Template MegaRAID LD/megaraid.ld.json,45m)=1'
+              name: 'MegaRAID: no data collected for 45m'
+              priority: WARNING
+              description: 'Скрипт check_megaraid_ld.sh не возвращает данные. Проверьте права sudo и доступность storcli.'
+              manual_close: 'YES'
+        - uuid: 0e9026b763b24f2e81b8629edf2264ed
+          name: 'MegaRAID: Offline Logical Drives'
+          type: DEPENDENT
+          key: megaraid.ld.offline
+          history: 30d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.offline
+          master_item:
+            key: megaraid.ld.json
+          triggers:
+            - uuid: 3fc4ffb7e87e41d088b48b929d380a6d
+              expression: 'last(/Template MegaRAID LD/megaraid.ld.offline)>0'
+              name: 'MegaRAID: {ITEM.VALUE} OFFLINE LD(s) detected!'
+              priority: DISASTER
+              description: 'Обнаружен один или более логических томов в состоянии OFFLINE. Данные недоступны!'
+              manual_close: 'YES'
+        - uuid: 2b5deb3a984d4b9cb9f85837beeaffb3
+          name: 'MegaRAID: Optimal Logical Drives'
+          type: DEPENDENT
+          key: megaraid.ld.optimal
+          history: 30d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.optimal
+          master_item:
+            key: megaraid.ld.json
+        - uuid: 6d1ac4a31f9c49b3ad12370a8c387189
+          name: 'MegaRAID: Other Problem LDs'
+          type: DEPENDENT
+          key: megaraid.ld.other
+          history: 30d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.other
+          master_item:
+            key: megaraid.ld.json
+          triggers:
+            - uuid: dfb708586467447c94e3ee1cc846965e
+              expression: 'last(/Template MegaRAID LD/megaraid.ld.other)>0'
+              name: 'MegaRAID: {ITEM.VALUE} LD(s) in non-standard state'
+              priority: WARNING
+              description: 'Обнаружены логические тома в нестандартных состояниях (Rebuilding, Missing и т.п.).'
+              manual_close: 'YES'
+        - uuid: 3e89db9652264ff78ad2eef8c7422011
+          name: 'MegaRAID: Total Logical Drives'
+          type: DEPENDENT
+          key: megaraid.ld.total
+          history: 30d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.total
+          master_item:
+            key: megaraid.ld.json
+      discovery_rules:
+        - uuid: 067139a212d14f19b616e73100d1d0c3
+          name: 'MegaRAID Logical Drives Discovery'
+          type: DEPENDENT
+          key: megaraid.ld.discovery
+          description: 'Обнаружение всех логических томов MegaRAID'
+          item_prototypes:
+            - uuid: eb03a32393164e34af10641c1c91abcb
+              name: 'MegaRAID LD {#VD_NAME} ({#VD_DG_VD}, {#VD_TYPE}): State'
+              type: DEPENDENT
+              key: 'megaraid.ld.state[{#VD_ID}]'
+              history: 30d
+              description: |
+                Состояние логического тома {#VD_NAME}.
+                DG/VD: {#VD_DG_VD}
+                Тип RAID: {#VD_TYPE}
+              valuemap:
+                name: 'MegaRAID LD State'
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - |
+                      var data = JSON.parse(value);
+                      var vdId = '{#VD_ID}';
+                      if (data.vds && Array.isArray(data.vds)) {
+                        for (var i = 0; i < data.vds.length; i++) {
+                          if (data.vds[i].vd_id === vdId) {
+                            return data.vds[i].state_code;
+                          }
+                        }
+                      }
+                      return 99;
+              master_item:
+                key: megaraid.ld.json
+              trigger_prototypes:
+                - uuid: 42a844c688684cdea222b617a4d6adab
+                  expression: 'last(/Template MegaRAID LD/megaraid.ld.state[{#VD_ID}])=1'
+                  name: 'MegaRAID LD {#VD_NAME} ({#VD_DG_VD}): Degraded'
+                  priority: HIGH
+                  description: 'Логический том {#VD_NAME} ({#VD_DG_VD}, {#VD_TYPE}) в состоянии Degraded. Требуется замена неисправного диска.'
+                  manual_close: 'YES'
+                - uuid: 8d6c18d1b4fb4022b1ea9a6ebe84d02e
+                  expression: 'last(/Template MegaRAID LD/megaraid.ld.state[{#VD_ID}])>=4'
+                  name: 'MegaRAID LD {#VD_NAME} ({#VD_DG_VD}): Non-standard state'
+                  priority: WARNING
+                  description: 'Логический том {#VD_NAME} ({#VD_DG_VD}, {#VD_TYPE}) в нестандартном состоянии (Missing, Other).'
+                  manual_close: 'YES'
+                - uuid: ea856bbc164d4ebab7919baf5155a49f
+                  expression: 'last(/Template MegaRAID LD/megaraid.ld.state[{#VD_ID}])=2'
+                  name: 'MegaRAID LD {#VD_NAME} ({#VD_DG_VD}): OFFLINE'
+                  priority: DISASTER
+                  description: 'Логический том {#VD_NAME} ({#VD_DG_VD}, {#VD_TYPE}) в состоянии OFFLINE. Данные недоступны!'
+                  manual_close: 'YES'
+                - uuid: efdb0af1a8894a35806ea2b5207e9c87
+                  expression: 'last(/Template MegaRAID LD/megaraid.ld.state[{#VD_ID}])=3'
+                  name: 'MegaRAID LD {#VD_NAME} ({#VD_DG_VD}): Rebuilding'
+                  priority: AVERAGE
+                  description: 'Логический том {#VD_NAME} ({#VD_DG_VD}, {#VD_TYPE}) в процессе восстановления (Rebuilding).'
+                  manual_close: 'YES'
+          master_item:
+            key: megaraid.ld.json
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var data = JSON.parse(value);
+                  var result = [];
+                  if (data.vds && Array.isArray(data.vds)) {
+                    for (var i = 0; i < data.vds.length; i++) {
+                      var vd = data.vds[i];
+                      result.push({
+                        '{#VD_ID}': vd.vd_id,
+                        '{#VD_DG_VD}': vd.dg_vd,
+                        '{#VD_TYPE}': vd.type,
+                        '{#VD_NAME}': vd.name
+                      });
+                    }
+                  }
+                  return JSON.stringify(result);
+      tags:
+        - tag: class
+          value: raid
+        - tag: target
+          value: megaraid
+      valuemaps:
+        - uuid: cf52ba369b3046b48e640dd57ab6a6c2
+          name: 'MegaRAID LD State'
+          mappings:
+            - value: '0'
+              newvalue: Optimal
+            - value: '1'
+              newvalue: Degraded
+            - value: '2'
+              newvalue: Offline
+            - value: '3'
+              newvalue: Rebuilding
+            - value: '4'
+              newvalue: Missing
+            - value: '5'
+              newvalue: Other
+            - value: '99'
+              newvalue: 'Data unavailable'

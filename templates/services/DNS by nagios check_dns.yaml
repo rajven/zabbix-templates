@@ -1,0 +1,182 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7f97d7470de94c12bf053a5e4bfbc4e9
+      name: Templates/Applications
+  templates:
+    - uuid: c6e4b173087c439791cc44f939f251cd
+      template: 'DNS by nagios check_dns'
+      name: 'DNS by nagios check_dns'
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: e1c99f7fc4ff46f39ed536e97b4a70c5
+          name: 'Check DNS'
+          type: EXTERNAL
+          key: 'check_dns_parser.sh["{$DNS.NAGIOS.SERVER}","{$DNS.NAGIOS.DOMAIN}","{$DNS.NAGIOS.IPS}"]'
+          value_type: TEXT
+        - uuid: 1e95cc3f18b6423bafe471155dad2dc7
+          name: 'DNS status'
+          type: DEPENDENT
+          key: dns.check
+          trends: '0'
+          valuemap:
+            name: 'Service status'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.status
+          master_item:
+            key: 'check_dns_parser.sh["{$DNS.NAGIOS.SERVER}","{$DNS.NAGIOS.DOMAIN}","{$DNS.NAGIOS.IPS}"]'
+          triggers:
+            - uuid: 5c101955da7640daa3d0188721b48099
+              expression: 'last(/DNS by nagios check_dns/dns.check)<>0'
+              name: 'DNS server is not responding'
+              priority: HIGH
+        - uuid: d353552127144ae4a5eebb3e16ff0d8d
+          name: 'DNS response time'
+          type: DEPENDENT
+          key: dns.response
+          value_type: FLOAT
+          trends: '0'
+          units: s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.response_time
+          master_item:
+            key: 'check_dns_parser.sh["{$DNS.NAGIOS.SERVER}","{$DNS.NAGIOS.DOMAIN}","{$DNS.NAGIOS.IPS}"]'
+          triggers:
+            - uuid: 0adba5e3423442cebd29bcd1b2b1b4e5
+              expression: 'last(/DNS by nagios check_dns/dns.response)>{$DNS.NAGIOS.RESPONSE}'
+              name: 'DNS server response time is too high'
+              priority: WARNING
+        - uuid: 41310639104442b9b53cf5df6f2b6c19
+          name: 'DNS response ips'
+          type: DEPENDENT
+          key: dns.response.ips
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.ips
+          master_item:
+            key: 'check_dns_parser.sh["{$DNS.NAGIOS.SERVER}","{$DNS.NAGIOS.DOMAIN}","{$DNS.NAGIOS.IPS}"]'
+          triggers:
+            - uuid: 8375105e8b9a45aea92df38c0ab2fe1d
+              expression: 'last(/DNS by nagios check_dns/dns.response.ips)<>{$DNS.NAGIOS.IPS}'
+              name: 'DNS illegal ips in response'
+              priority: WARNING
+      tags:
+        - tag: service
+          value: dns
+      macros:
+        - macro: '{$DNS.NAGIOS.DOMAIN}'
+          value: one.one.one.one
+        - macro: '{$DNS.NAGIOS.IPS}'
+          value: '1.0.0.1,1.1.1.1,2606:4700:4700,2606:4700:4700'
+        - macro: '{$DNS.NAGIOS.RESPONSE}'
+          value: '2'
+        - macro: '{$DNS.NAGIOS.SERVER}'
+          value: 192.168.0.1
+      dashboards:
+        - uuid: 289d3c82c4bf4531a0ea29a3e3e2126a
+          name: DNS
+          pages:
+            - widgets:
+                - type: item
+                  name: 'DNS status'
+                  width: '12'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: description
+                      value: '{$DNS.NAGIOS.SERVER}'
+                    - type: INTEGER
+                      name: desc_size
+                      value: '20'
+                    - type: INTEGER
+                      name: desc_v_pos
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'DNS by nagios check_dns'
+                        key: dns.check
+                    - type: INTEGER
+                      name: show.0
+                      value: '1'
+                    - type: INTEGER
+                      name: show.1
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 3BC97D
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: FCCB1D
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: E65660
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: svggraph
+                  name: 'DNS response time'
+                  x: '12'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '0'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'DNS response time'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: reference
+                      value: SGTEB
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+      valuemaps:
+        - uuid: 4f5ca5a8ab054c1f96961e1e4ef60dec
+          name: 'Service status'
+          mappings:
+            - value: '0'
+              newvalue: UP
+            - value: '1'
+              newvalue: WARNING
+            - value: '2'
+              newvalue: DOWN
+  graphs:
+    - uuid: 9ab33e88b5134afaa111602a4a9da7ec
+      name: 'DNS response time'
+      yaxismax: '0'
+      graph_items:
+        - color: 1A7C11
+          calc_fnc: ALL
+          item:
+            host: 'DNS by nagios check_dns'
+            key: dns.response

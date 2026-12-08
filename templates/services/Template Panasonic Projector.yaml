@@ -1,0 +1,341 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 222a4e2f5bcf4bee9335ff27060d500f
+      name: Templates/Hardware
+  templates:
+    - uuid: a688a04cd02a4cebb4d0f9a33cae1514
+      template: 'Template Panasonic Projector'
+      name: 'Template Panasonic Projector'
+      description: |
+        Шаблон для проекторов Panasonic.
+        Опрашивает /cgi-bin/projector_status.cgi с Digest/Basic auth.
+      groups:
+        - name: Templates/Hardware
+      items:
+        - uuid: b68352e8a6034874b0c1205f5dedb59b
+          name: 'Projector ICMP ping'
+          type: SIMPLE
+          key: icmpping
+          valuemap:
+            name: 'Projector: Ping status'
+          triggers:
+            - uuid: ac20afc3462741f1a63c28ec8570a141
+              expression: 'max(/Template Panasonic Projector/icmpping,3m)=0'
+              name: 'Projector is UNREACHABLE (no ICMP ping for 3m)'
+              priority: HIGH
+              description: 'Проектор не отвечает на ICMP-запросы в течение 3 минут'
+              manual_close: 'YES'
+        - uuid: 9549bebd83a945b4be9564a5112705cd
+          name: 'Projector ICMP ping loss'
+          type: SIMPLE
+          key: icmppingloss
+          value_type: FLOAT
+          units: '%'
+          triggers:
+            - uuid: 370b9f60a9264bd6a085581dca9e1aea
+              expression: 'avg(/Template Panasonic Projector/icmppingloss,5m)>{$PANASONIC.PING.LOSS.MAX}'
+              name: 'Projector ICMP packet loss is too high (>{$PANASONIC.PING.LOSS.MAX}%)'
+              priority: WARNING
+              dependencies:
+                - name: 'Projector is UNREACHABLE (no ICMP ping for 3m)'
+                  expression: 'max(/Template Panasonic Projector/icmpping,3m)=0'
+        - uuid: 900f0c8530b84aa085ee0600e40e07a2
+          name: 'Projector ICMP response time'
+          type: SIMPLE
+          key: icmppingsec
+          value_type: FLOAT
+          units: s
+          triggers:
+            - uuid: ecc76bf4588a4516aa60aa542d90168a
+              expression: 'avg(/Template Panasonic Projector/icmppingsec,5m)>{$PANASONIC.PING.RTA.MAX}'
+              name: 'Projector ICMP response time is too high (> {$PANASONIC.PING.RTA.MAX}s)'
+              priority: WARNING
+              dependencies:
+                - name: 'Projector is UNREACHABLE (no ICMP ping for 3m)'
+                  expression: 'max(/Template Panasonic Projector/icmpping,3m)=0'
+        - uuid: b1a0f0ef887d447ebfae573737f67c19
+          name: 'Projector Light Output'
+          type: DEPENDENT
+          key: panasonic.light
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.light
+          master_item:
+            key: 'panasonic_get_all.pl["{HOST.CONN}","{$PANASONIC.LOGIN}","{$PANASONIC.PASSWORD}"]'
+        - uuid: d78784fcad7243e78f84cbc38edcc919
+          name: 'Projector Light Output Value'
+          type: DEPENDENT
+          key: panasonic.light_value
+          value_type: FLOAT
+          units: '%'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.light_value
+          master_item:
+            key: 'panasonic_get_all.pl["{HOST.CONN}","{$PANASONIC.LOGIN}","{$PANASONIC.PASSWORD}"]'
+        - uuid: 9925a354b0314c318e9845366dd8cfac
+          name: 'Projector Operating Mode'
+          type: DEPENDENT
+          key: panasonic.mode
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.mode
+          master_item:
+            key: 'panasonic_get_all.pl["{HOST.CONN}","{$PANASONIC.LOGIN}","{$PANASONIC.PASSWORD}"]'
+        - uuid: d65b44d669e14ae7b3b9bb4eca456eec
+          name: 'Projector Power'
+          type: DEPENDENT
+          key: panasonic.power
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.power
+          master_item:
+            key: 'panasonic_get_all.pl["{HOST.CONN}","{$PANASONIC.LOGIN}","{$PANASONIC.PASSWORD}"]'
+        - uuid: ff0e2fc246b849b2894089b361462d9c
+          name: 'Projector Power State'
+          type: DEPENDENT
+          key: panasonic.power_state
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.power_state
+          master_item:
+            key: 'panasonic_get_all.pl["{HOST.CONN}","{$PANASONIC.LOGIN}","{$PANASONIC.PASSWORD}"]'
+        - uuid: 48d83dc2dcfa42e1907a4bb8b72b7d87
+          name: 'Projector Self Test'
+          type: DEPENDENT
+          key: panasonic.self_test
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.self_test
+          master_item:
+            key: 'panasonic_get_all.pl["{HOST.CONN}","{$PANASONIC.LOGIN}","{$PANASONIC.PASSWORD}"]'
+          triggers:
+            - uuid: 391fcabdb30541cb9c5eedd5a2a5615a
+              expression: 'find(/Template Panasonic Projector/panasonic.self_test,,"regexp","No errors")=0 and length(last(/Template Panasonic Projector/panasonic.self_test))>0'
+              name: 'Projector Self Test: ERRORS DETECTED'
+              priority: HIGH
+              description: 'Self-test проектора сообщает об ошибках'
+        - uuid: eff17350d75148dca9b0f6c726adda94
+          name: 'Projector Serial Number'
+          type: DEPENDENT
+          key: panasonic.sn
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.sn
+          master_item:
+            key: 'panasonic_get_all.pl["{HOST.CONN}","{$PANASONIC.LOGIN}","{$PANASONIC.PASSWORD}"]'
+          triggers:
+            - uuid: aa1e6e0df24d4b66994e2d8811241c16
+              expression: 'last(/Template Panasonic Projector/panasonic.sn)<>last(/Template Panasonic Projector/panasonic.sn,#2)'
+              name: 'Projector Serial Number changed: possible hardware replacement'
+              priority: INFO
+              description: |
+                Серийный номер проектора изменился.
+                Возможна замена оборудования — проверьте инвентарные данные.
+              manual_close: 'YES'
+        - uuid: 02c21b6dfbf14124a72fb3c9e3c253b4
+          name: 'Projector Status'
+          type: DEPENDENT
+          key: panasonic.status
+          valuemap:
+            name: 'Projector status'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.status
+          master_item:
+            key: 'panasonic_get_all.pl["{HOST.CONN}","{$PANASONIC.LOGIN}","{$PANASONIC.PASSWORD}"]'
+        - uuid: 3055f6d8bfb647b0a425031eff6bfeff
+          name: 'Projector Type'
+          type: DEPENDENT
+          key: panasonic.type
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.type
+          master_item:
+            key: 'panasonic_get_all.pl["{HOST.CONN}","{$PANASONIC.LOGIN}","{$PANASONIC.PASSWORD}"]'
+        - uuid: fe9458f718de4cb1adba4c6ada01f708
+          name: 'Projector raw status'
+          type: EXTERNAL
+          key: 'panasonic_get_all.pl["{HOST.CONN}","{$PANASONIC.LOGIN}","{$PANASONIC.PASSWORD}"]'
+          delay: 5m
+          value_type: TEXT
+          description: 'JSON со всеми статусами проектора'
+          timeout: 30s
+          triggers:
+            - uuid: 4f6e431bdcca4b69adf78c6fa5215784
+              expression: 'nodata(/Template Panasonic Projector/panasonic_get_all.pl["{HOST.CONN}","{$PANASONIC.LOGIN}","{$PANASONIC.PASSWORD}"],15m)=1'
+              name: 'Projector status data is not collected for 15m'
+              priority: WARNING
+              description: 'Скрипт panasonic_get_all.pl не возвращает данные. Проверьте HTTP-доступность и логин/пароль.'
+              dependencies:
+                - name: 'Projector is UNREACHABLE (no ICMP ping for 3m)'
+                  expression: 'max(/Template Panasonic Projector/icmpping,3m)=0'
+      discovery_rules:
+        - uuid: 227ff1b88eea4b05a9ebcc8a0278ce6b
+          name: 'AC Voltage presence discovery'
+          type: DEPENDENT
+          key: panasonic.ac.discovery
+          item_prototypes:
+            - uuid: fa0197a771aa4e3683e1a5a085de76b0
+              name: 'Projector {#FIELDNAME}'
+              type: DEPENDENT
+              key: 'panasonic.ac.discovered[{#FIELD}]'
+              value_type: FLOAT
+              units: V
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.ac
+              master_item:
+                key: 'panasonic_get_all.pl["{HOST.CONN}","{$PANASONIC.LOGIN}","{$PANASONIC.PASSWORD}"]'
+          graph_prototypes:
+            - uuid: 529cbcbb4b374491894f778b1404a368
+              name: 'Projector {#FIELDNAME}'
+              graph_items:
+                - color: 2196F3
+                  calc_fnc: ALL
+                  item:
+                    host: 'Template Panasonic Projector'
+                    key: 'panasonic.ac.discovered[{#FIELD}]'
+          master_item:
+            key: 'panasonic_get_all.pl["{HOST.CONN}","{$PANASONIC.LOGIN}","{$PANASONIC.PASSWORD}"]'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var data = JSON.parse(value);
+                  var result = [];
+                  if (data.ac && data.ac !== '' && !isNaN(parseFloat(data.ac))) {
+                    result.push({'{#FIELD}': 'ac', '{#FIELDNAME}': 'AC Voltage'});
+                  }
+                  return JSON.stringify(result);
+        - uuid: 8919af5682634cbd972f0ca9ce94785b
+          name: 'Temperature sensors discovery'
+          type: EXTERNAL
+          key: 'panasonic_temps_discovery.pl["{HOST.CONN}","{$PANASONIC.LOGIN}","{$PANASONIC.PASSWORD}"]'
+          delay: 1h
+          item_prototypes:
+            - uuid: a4a7601dca134344a1732cccfc03ab23
+              name: 'Temperature {#TEMPNAME}'
+              type: DEPENDENT
+              key: 'panasonic.temp[{#TEMPKEY}]'
+              value_type: FLOAT
+              units: °C
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.temperatures.{#TEMPKEY}'
+              master_item:
+                key: 'panasonic_get_all.pl["{HOST.CONN}","{$PANASONIC.LOGIN}","{$PANASONIC.PASSWORD}"]'
+              trigger_prototypes:
+                - uuid: 5af0de7472e348c18486edb1bd25dbd2
+                  expression: 'min(/Template Panasonic Projector/panasonic.temp[{#TEMPKEY}],5m)>={$PANASONIC.TEMP.CRIT:"{#TEMPKEY}"}'
+                  name: 'Temperature {#TEMPNAME}: CRITICAL ({$PANASONIC.TEMP.CRIT:"{#TEMPKEY}"}°C)'
+                  priority: HIGH
+                - uuid: 389901fc9c01464d86a0371b4c3f9209
+                  expression: 'min(/Template Panasonic Projector/panasonic.temp[{#TEMPKEY}],5m)>={$PANASONIC.TEMP.WARN:"{#TEMPKEY}"} and min(/Template Panasonic Projector/panasonic.temp[{#TEMPKEY}],5m)<{$PANASONIC.TEMP.CRIT:"{#TEMPKEY}"}'
+                  name: 'Temperature {#TEMPNAME}: WARNING ({$PANASONIC.TEMP.WARN:"{#TEMPKEY}"}°C)'
+                  priority: WARNING
+          graph_prototypes:
+            - uuid: 4d2beeef268f444db412099573deea6c
+              name: 'Temperature {#TEMPNAME}'
+              graph_items:
+                - color: FFBF00
+                  calc_fnc: ALL
+                  item:
+                    host: 'Template Panasonic Projector'
+                    key: 'panasonic.temp[{#TEMPKEY}]'
+      tags:
+        - tag: class
+          value: projector
+        - tag: device-type
+          value: proj-panasonic
+        - tag: target
+          value: panasonic
+      macros:
+        - macro: '{$PANASONIC.LOGIN}'
+          value: admin
+        - macro: '{$PANASONIC.PASSWORD}'
+        - macro: '{$PANASONIC.PING.LOSS.MAX}'
+          value: '20'
+          description: 'Максимально допустимая потеря ICMP-пакетов, %'
+        - macro: '{$PANASONIC.PING.RTA.MAX}'
+          value: '0.05'
+          description: 'Максимальное время ICMP-отклика, секунд'
+        - macro: '{$PANASONIC.TEMP.CRIT}'
+          value: '50'
+        - macro: '{$PANASONIC.TEMP.CRIT:"AROUND"}'
+          value: '70'
+        - macro: '{$PANASONIC.TEMP.CRIT:"EXHAUST"}'
+          value: '50'
+        - macro: '{$PANASONIC.TEMP.CRIT:"INPUT"}'
+          value: '40'
+        - macro: '{$PANASONIC.TEMP.CRIT:"INTAKE"}'
+          value: '40'
+        - macro: '{$PANASONIC.TEMP.CRIT:"OPTICS"}'
+          value: '50'
+        - macro: '{$PANASONIC.TEMP.WARN}'
+          value: '45'
+        - macro: '{$PANASONIC.TEMP.WARN:"AROUND"}'
+          value: '65'
+        - macro: '{$PANASONIC.TEMP.WARN:"EXHAUST"}'
+          value: '46'
+        - macro: '{$PANASONIC.TEMP.WARN:"INPUT"}'
+          value: '38'
+        - macro: '{$PANASONIC.TEMP.WARN:"INTAKE"}'
+          value: '38'
+        - macro: '{$PANASONIC.TEMP.WARN:"OPTICS"}'
+          value: '45'
+      valuemaps:
+        - uuid: 22b5b7f9c37649949f07af0304ead652
+          name: 'Projector: Ping status'
+          mappings:
+            - value: '0'
+              newvalue: Down
+            - value: '1'
+              newvalue: Up
+        - uuid: 94ad7cdba5a04ae2bf290e4b1da76277
+          name: 'Projector status'
+          mappings:
+            - value: '0'
+              newvalue: OK
+            - value: '1'
+              newvalue: 'Unavailable / No data'
+            - value: '2'
+              newvalue: 'Self-test error'
+  graphs:
+    - uuid: d79ab4d30d804499b7e73d9c15f99c9f
+      name: 'Projector ICMP packet loss'
+      yaxismax: '0'
+      graph_items:
+        - color: FF4000
+          calc_fnc: ALL
+          item:
+            host: 'Template Panasonic Projector'
+            key: icmppingloss
+    - uuid: d6f9edc1b4c44ad593877dd498f68550
+      name: 'Projector ICMP response time'
+      yaxismax: '0'
+      graph_items:
+        - color: 1A7C11
+          calc_fnc: ALL
+          item:
+            host: 'Template Panasonic Projector'
+            key: icmppingsec

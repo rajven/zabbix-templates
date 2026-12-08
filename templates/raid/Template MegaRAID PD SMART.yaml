@@ -1,0 +1,179 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7df96b18c230490a9a0a9e2307226338
+      name: Templates
+  templates:
+    - uuid: 4fffc66da29645e09123c2cfe92201d2
+      template: 'Template MegaRAID PD SMART'
+      name: 'Template MegaRAID PD SMART'
+      description: |
+        Мониторинг SMART статуса физических дисков MegaRAID через storcli.
+        Требует UserParameter: megaraid.pd.json
+        Требует sudo для запуска storcli от имени zabbix.
+        Интервал опроса: 12 часов.
+      groups:
+        - name: Templates
+      items:
+        - uuid: 003b1f4f971b41a394ec8ae04c11d808
+          name: 'MegaRAID: SMART Failed Disks'
+          type: DEPENDENT
+          key: megaraid.pd.failed
+          history: 30d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.failed
+          master_item:
+            key: megaraid.pd.json
+          triggers:
+            - uuid: e99a5b983ac748d0833656c5a1a627d8
+              expression: 'last(/Template MegaRAID PD SMART/megaraid.pd.failed)>0'
+              name: 'MegaRAID: {ITEM.VALUE} disk(s) with SMART failure detected'
+              priority: HIGH
+              description: |
+                Обнаружен один или более физических дисков с ошибкой SMART.
+                Требуется немедленная проверка и возможная замена диска.
+              manual_close: 'YES'
+        - uuid: 324b99d3b5d74233aea200d503c470ee
+          name: 'MegaRAID PD: Raw JSON Data'
+          key: megaraid.pd.json
+          delay: 12h
+          history: '0'
+          value_type: TEXT
+          description: 'Сырой JSON с данными SMART всех физических дисков'
+          timeout: 40s
+          triggers:
+            - uuid: 61877b78743b4247b0c4b21ff2c79143
+              expression: 'nodata(/Template MegaRAID PD SMART/megaraid.pd.json,14h)=1'
+              name: 'MegaRAID PD: no data collected for 14h'
+              priority: WARNING
+              description: 'Скрипт check_megaraid_pd.sh не возвращает данные более 14 часов. Проверьте права sudo и доступность storcli.'
+              manual_close: 'YES'
+        - uuid: b5abb17ab4e84591b009c240b035fa77
+          name: 'MegaRAID: Total Physical Disks'
+          type: DEPENDENT
+          key: megaraid.pd.total
+          history: 30d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.total
+          master_item:
+            key: megaraid.pd.json
+      discovery_rules:
+        - uuid: bb7d2e07647d45af8e2ceaef3d98b724
+          name: 'MegaRAID Physical Disks Discovery'
+          type: DEPENDENT
+          key: megaraid.pd.discovery
+          description: 'Обнаружение всех физических дисков MegaRAID'
+          item_prototypes:
+            - uuid: f4b6e220dbf04d0ab3270fa7e1ee51b1
+              name: 'MegaRAID PD {#PD_ID} ({#PD_MODEL}): SMART Status'
+              type: DEPENDENT
+              key: 'megaraid.pd.smart[{#PD_ID}]'
+              history: 30d
+              description: |
+                SMART статус физического диска {#PD_ID}.
+                Модель: {#PD_MODEL}
+                Серийный номер: {#PD_SN}
+              valuemap:
+                name: 'MegaRAID PD SMART Status'
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - |
+                      var data = JSON.parse(value);
+                      var pdId = '{#PD_ID}';
+                      if (data.disks && Array.isArray(data.disks)) {
+                        for (var i = 0; i < data.disks.length; i++) {
+                          if (data.disks[i].pd_id === pdId) {
+                            return data.disks[i].smart_code;
+                          }
+                        }
+                      }
+                      return 99;
+              master_item:
+                key: megaraid.pd.json
+              trigger_prototypes:
+                - uuid: 54207b91083b467283ab283c87c41337
+                  expression: 'last(/Template MegaRAID PD SMART/megaraid.pd.smart[{#PD_ID}])=1'
+                  name: 'MegaRAID PD {#PD_ID} ({#PD_MODEL}, SN:{#PD_SN}): SMART FAILURE'
+                  priority: HIGH
+                  description: |
+                    Физический диск {#PD_ID} сообщает об ошибке SMART.
+                    Модель: {#PD_MODEL}
+                    Серийный номер: {#PD_SN}
+                    Требуется немедленная проверка и возможная замена диска.
+                  manual_close: 'YES'
+            - uuid: 2d4864f74fd24cbe80e3e2f7df1a5dad
+              name: 'MegaRAID PD {#PD_ID} ({#PD_MODEL}): Serial Number'
+              type: DEPENDENT
+              key: 'megaraid.pd.sn[{#PD_ID}]'
+              history: 30d
+              value_type: CHAR
+              description: |
+                Серийный номер физического диска {#PD_ID}.
+                Модель: {#PD_MODEL}
+                Триггер срабатывает при смене SN (замена диска).
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - |
+                      var data = JSON.parse(value);
+                      var pdId = '{#PD_ID}';
+                      if (data.disks && Array.isArray(data.disks)) {
+                        for (var i = 0; i < data.disks.length; i++) {
+                          if (data.disks[i].pd_id === pdId) {
+                            return data.disks[i].sn;
+                          }
+                        }
+                      }
+                      return '';
+              master_item:
+                key: megaraid.pd.json
+              trigger_prototypes:
+                - uuid: dcce8dbb712345a29d3e5f628ab5556f
+                  expression: 'change(/Template MegaRAID PD SMART/megaraid.pd.sn[{#PD_ID}])<>0'
+                  name: 'MegaRAID PD {#PD_ID}: Serial Number changed (disk replaced)'
+                  priority: WARNING
+                  description: |
+                    Серийный номер диска в слоте {#PD_ID} изменился.
+                    Старый SN: {ITEM.VALUE1} → Новый SN: {ITEM.VALUE}
+                    Модель: {#PD_MODEL}
+                    Возможна замена диска — обновите инвентарные данные.
+                  manual_close: 'YES'
+          master_item:
+            key: megaraid.pd.json
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var data = JSON.parse(value);
+                  var result = [];
+                  if (data.disks && Array.isArray(data.disks)) {
+                    for (var i = 0; i < data.disks.length; i++) {
+                      var disk = data.disks[i];
+                      result.push({
+                        '{#PD_ID}': disk.pd_id,
+                        '{#PD_MODEL}': disk.model,
+                        '{#PD_SN}': disk.sn
+                      });
+                    }
+                  }
+                  return JSON.stringify(result);
+      tags:
+        - tag: class
+          value: raid
+        - tag: target
+          value: megaraid
+      valuemaps:
+        - uuid: 888d0e354e834d03b73dd3eb65140550
+          name: 'MegaRAID PD SMART Status'
+          mappings:
+            - value: '0'
+              newvalue: OK
+            - value: '1'
+              newvalue: Fail
+            - value: '99'
+              newvalue: 'Data unavailable'

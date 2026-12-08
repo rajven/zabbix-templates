@@ -1,0 +1,91 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 222a4e2f5bcf4bee9335ff27060d500f
+      name: Templates/Hardware
+  templates:
+    - uuid: 2386a632db8746a08d429bea2583d4bd
+      template: 'Template Ubiquiti mFi by HTTP'
+      name: 'Template Ubiquiti mFi by HTTP'
+      groups:
+        - name: Templates/Hardware
+      items:
+        - uuid: 81a64069ea4e40e3a32f7499c64a3859
+          name: 'mFi raw sensors data (HTTP)'
+          type: EXTERNAL
+          key: 'mfi_http_get_all.pl["{HOST.CONN}","{$MFI.LOGIN}","{$MFI.PASSWORD}"]'
+          delay: 2m
+          value_type: TEXT
+          timeout: 30s
+      discovery_rules:
+        - uuid: e0843509178c4dadae8e6506ba056f57
+          name: 'mFi sensors discovery (HTTP)'
+          type: EXTERNAL
+          key: 'mfi_http_discovery.pl["{HOST.CONN}","{$MFI.LOGIN}","{$MFI.PASSWORD}"]'
+          delay: 1h
+          item_prototypes:
+            - uuid: c79aab23c82448a0932b10c68f36b33d
+              name: 'Sensor {#SENSORNAME} ({#SENSORTYPE})'
+              type: DEPENDENT
+              key: 'mfi.http.sensor.value[{#SENSORINDEX}]'
+              value_type: FLOAT
+              units: '{#UNITS}'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$[''{#SENSORINDEX}'']'
+                - type: JAVASCRIPT
+                  parameters:
+                    - 'return Number(value) * {#MULTIPLIER} + ({#OFFSET});'
+              master_item:
+                key: 'mfi_http_get_all.pl["{HOST.CONN}","{$MFI.LOGIN}","{$MFI.PASSWORD}"]'
+              trigger_prototypes:
+                - uuid: 542b90205edf4a0486f186e631ace8db
+                  expression: 'min(/Template Ubiquiti mFi by HTTP/mfi.http.sensor.value[{#SENSORINDEX}],5m)>{$MFI.HUM.CRIT:"{#SENSORNAME}"} and "{#SENSORTYPE}"="hum"'
+                  name: 'Sensor {#SENSORNAME}: critical high (hum)'
+                  priority: HIGH
+                - uuid: ca5ff2d707544e88bbdf9f9aabd25229
+                  expression: 'min(/Template Ubiquiti mFi by HTTP/mfi.http.sensor.value[{#SENSORINDEX}],5m)>{$MFI.TEMP.CRIT:"{#SENSORNAME}"} and "{#SENSORTYPE}"="temp"'
+                  name: 'Sensor {#SENSORNAME}: critical high (temp)'
+                  priority: HIGH
+                - uuid: 89a1520232994889b1b89d8035b8b5c3
+                  expression: 'max(/Template Ubiquiti mFi by HTTP/mfi.http.sensor.value[{#SENSORINDEX}],5m)<{$MFI.HUM.LOW:"{#SENSORNAME}"} and "{#SENSORTYPE}"="hum"'
+                  name: 'Sensor {#SENSORNAME}: critical low (hum)'
+                  priority: HIGH
+                - uuid: e87006e3f34c4141934635cb70b88b81
+                  expression: 'max(/Template Ubiquiti mFi by HTTP/mfi.http.sensor.value[{#SENSORINDEX}],5m)<{$MFI.TEMP.LOW:"{#SENSORNAME}"} and "{#SENSORTYPE}"="temp"'
+                  name: 'Sensor {#SENSORNAME}: warning frozen (temp)'
+                  priority: WARNING
+                - uuid: 265f6b95ba0a4b71983729a47fd2012b
+                  expression: 'min(/Template Ubiquiti mFi by HTTP/mfi.http.sensor.value[{#SENSORINDEX}],5m)>{$MFI.TEMP.WARN:"{#SENSORNAME}"} and min(/Template Ubiquiti mFi by HTTP/mfi.http.sensor.value[{#SENSORINDEX}],5m)<={$MFI.TEMP.CRIT:"{#SENSORNAME}"} and "{#SENSORTYPE}"="temp"'
+                  name: 'Sensor {#SENSORNAME}: warning high (temp)'
+                  priority: WARNING
+          graph_prototypes:
+            - uuid: cb41212fd8fa4827a11da9b79cd5a846
+              name: 'Sensor {#SENSORNAME} ({#SENSORTYPE})'
+              graph_items:
+                - color: 1A7C11
+                  calc_fnc: ALL
+                  item:
+                    host: 'Template Ubiquiti mFi by HTTP'
+                    key: 'mfi.http.sensor.value[{#SENSORINDEX}]'
+      tags:
+        - tag: class
+          value: sensors
+        - tag: target
+          value: mfi
+      macros:
+        - macro: '{$MFI.HUM.CRIT}'
+          value: '65'
+        - macro: '{$MFI.HUM.LOW}'
+          value: '30'
+        - macro: '{$MFI.LOGIN}'
+          value: admin
+        - macro: '{$MFI.PASSWORD}'
+          value: password
+        - macro: '{$MFI.TEMP.CRIT}'
+          value: '32'
+        - macro: '{$MFI.TEMP.LOW}'
+          value: '15'
+        - macro: '{$MFI.TEMP.WARN}'
+          value: '25'

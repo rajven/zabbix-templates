@@ -1,0 +1,679 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 04b8ee58eae9462387c78f9c64b456be
+      name: Templates/Power/Delta
+  templates:
+    - uuid: f9fc424ede03427ca0f72dea08f2e8ce
+      template: Template_Delta_UPS
+      name: 'Template Delta UPS'
+      description: 'Delta UPS monitoring template based on DeltaUPS-MIB (enterprise 2254).'
+      groups:
+        - name: Templates/Power/Delta
+      items:
+        - uuid: 2f0db021687f4d38b4b2bcc7663941ff
+          name: 'Battery capacity'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.7.8.0
+          key: delta.ups.battery.capacity
+          delay: 60s
+          units: '%'
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: 281699d924c74cd78be9d9e387808fa7
+              expression: 'last(/Template_Delta_UPS/delta.ups.battery.capacity)<{$UPS_CHARGE_CRIT}'
+              name: 'UPS: Battery capacity is low'
+              priority: AVERAGE
+              description: 'Battery charge dropped below {$UPS_CHARGE_CRIT}%.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Delta_UPS/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: battery
+        - uuid: d87e6d28e76e48a282d094a61d555a04
+          name: 'Battery charge state'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.7.3.0
+          key: delta.ups.battery.charge.state
+          delay: 60s
+          description: 'Current battery charge state (floating/charging/resting/discharging).'
+          valuemap:
+            name: 'Delta: Battery charge'
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: 0bdc9ead3505416497d9313262ff0633
+              expression: last(/Template_Delta_UPS/delta.ups.battery.charge.state)=3
+              name: 'UPS: Battery is discharging'
+              priority: AVERAGE
+              description: 'UPS is running on battery power (charge state = discharging).'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Delta_UPS/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: battery
+        - uuid: e8aa6ec20c014bc8865407d603b305ee
+          name: 'Battery condition'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.7.1.0
+          key: delta.ups.battery.condition
+          delay: 60s
+          description: 'Battery capacity condition when AC is normal (good/weak/replace).'
+          valuemap:
+            name: 'Delta: Battery condition'
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: 8f78f8ed61d74b59a60b3dc0f4703853
+              expression: last(/Template_Delta_UPS/delta.ups.battery.condition)<>0
+              name: 'UPS: Battery condition is WEAK or REPLACE'
+              priority: HIGH
+              description: 'Battery condition is not good. Replacement may be required.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Delta_UPS/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: battery
+        - uuid: 566ace5f5224401085f0c3632a8fe74e
+          name: 'Battery runtime remaining'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.7.5.0
+          key: delta.ups.battery.runtime
+          delay: 60s
+          units: m
+          description: 'Estimated time from backup to low battery shutdown (in MINUTES).'
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: 50cae0995bf64607894396677f739eca
+              expression: 'last(/Template_Delta_UPS/delta.ups.battery.runtime)<{$UPS_MIN_REMAIN_CRIT}'
+              name: 'UPS: Battery runtime CRITICAL'
+              priority: DISASTER
+              description: 'Remaining runtime is below the critical threshold ({$UPS_MIN_REMAIN_CRIT} min).'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Delta_UPS/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: battery
+            - uuid: 7281cebe76434f8eb6bbd9d1f0e50362
+              expression: 'last(/Template_Delta_UPS/delta.ups.battery.runtime)<10 and last(/Template_Delta_UPS/delta.ups.battery.runtime)>={$UPS_MIN_REMAIN_CRIT}'
+              name: 'UPS: Battery runtime WARNING'
+              priority: AVERAGE
+              description: 'Remaining runtime is below 10 minutes but above critical threshold.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Delta_UPS/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+                - name: 'UPS: Battery runtime CRITICAL'
+                  expression: 'last(/Template_Delta_UPS/delta.ups.battery.runtime)<{$UPS_MIN_REMAIN_CRIT}'
+              tags:
+                - tag: component
+                  value: battery
+        - uuid: 2a5be40de5fd4b79a2ad107259dabf94
+          name: 'Seconds on battery'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.7.4.0
+          key: delta.ups.battery.seconds.on.battery
+          delay: 60s
+          units: s
+          description: 'Elapsed time since the UPS last switched to battery power.'
+          tags:
+            - tag: component
+              value: battery
+        - uuid: 70f4d99c800941f48bfd2e371184c6e7
+          name: 'Battery status'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.7.2.0
+          key: delta.ups.battery.status
+          delay: 60s
+          description: 'Battery status when AC failed (ok/low/depleted).'
+          valuemap:
+            name: 'Delta: Battery status'
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: ef27a3370fe24b5fa3384128ae0b5b85
+              expression: last(/Template_Delta_UPS/delta.ups.battery.status)=2
+              name: 'UPS: Battery status DEPLETED'
+              priority: DISASTER
+              description: 'Battery is depleted. UPS will be unable to sustain the present load.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Delta_UPS/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: battery
+            - uuid: df9cb095a1264111be51814370ef299a
+              expression: last(/Template_Delta_UPS/delta.ups.battery.status)=1
+              name: 'UPS: Battery status LOW'
+              priority: HIGH
+              description: 'Battery is low. Remaining run-time is less than or equal to upsConfigLowBattTime.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Delta_UPS/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: battery
+        - uuid: 1486b5a466dd48d0a9c6fe09963a8ba2
+          name: 'Battery temperature'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.7.9.0
+          key: delta.ups.battery.temperature
+          delay: 60s
+          units: °C
+          description: 'Ambient temperature at or near the UPS Battery casing.'
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: 37380b6089ee4f058ad86dc9c2ec6355
+              expression: 'last(/Template_Delta_UPS/delta.ups.battery.temperature)>{$UPS_TEMP_CRIT}'
+              name: 'UPS: Battery over temperature'
+              priority: HIGH
+              description: 'Battery temperature is above the critical threshold ({$UPS_TEMP_CRIT}°C).'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Delta_UPS/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: battery
+        - uuid: 7dab3ea61ae946e588dc00f3590c7487
+          name: 'Battery test results'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.8.2.0
+          key: delta.ups.battery.test.results
+          delay: 60s
+          description: 'Results of the current or last UPS diagnostics test.'
+          valuemap:
+            name: 'Delta: Test results'
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: 8f12dfb8136042d5925de686f0357db6
+              expression: 'last(/Template_Delta_UPS/delta.ups.battery.test.results)>=3 and last(/Template_Delta_UPS/delta.ups.battery.test.results)<=5'
+              name: 'UPS: Battery test FAILED'
+              priority: HIGH
+              description: 'Last battery self-test has failed (generalTestFail/batteryTestFail/deepBatteryTestFail). Battery replacement may be required.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Delta_UPS/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: battery
+        - uuid: 5ba1c853930947af9f52a5337c71260a
+          name: 'Battery voltage'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.7.6.0
+          key: delta.ups.battery.voltage
+          delay: 60s
+          units: V
+          description: 'Present battery voltage in 1/10 V.'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          tags:
+            - tag: component
+              value: battery
+        - uuid: f9b451a4f71b4f2888a69cf8b4d1f319
+          name: 'Environment humidity'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.10.2.0
+          key: delta.ups.env.humidity
+          delay: 5m
+          units: '%'
+          tags:
+            - tag: component
+              value: environment
+        - uuid: ac6e925ca2c44a9e8d1f0f75ab7a1d68
+          name: 'Environment temperature'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.10.1.0
+          key: delta.ups.env.temperature
+          delay: 5m
+          units: °C
+          tags:
+            - tag: component
+              value: environment
+        - uuid: a0f9edd2887f496a8e3115e479183dbd
+          name: 'UPS firmware version (inventory Software full)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.1.3.0
+          key: delta.ups.ident.firmware
+          delay: 12h
+          value_type: TEXT
+          inventory_link: SOFTWARE_FULL
+          tags:
+            - tag: component
+              value: identity
+        - uuid: e6ccb44cf78a46518d065d61bf014069
+          name: 'UPS manufacturer (inventory)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.1.1.0
+          key: delta.ups.ident.manufacturer
+          delay: 6h
+          value_type: TEXT
+          inventory_link: VENDOR
+          tags:
+            - tag: component
+              value: identity
+        - uuid: 6ed5dc87420e400f84f8c335a4ab02ed
+          name: 'UPS model (inventory)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.1.2.0
+          key: delta.ups.ident.model
+          delay: 6h
+          value_type: TEXT
+          inventory_link: MODEL
+          tags:
+            - tag: component
+              value: identity
+        - uuid: be0502b4c2754976b2951a33273159d7
+          name: 'UPS name (inventory Alias)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.1.5.0
+          key: delta.ups.ident.name
+          delay: 6h
+          value_type: TEXT
+          inventory_link: ALIAS
+          tags:
+            - tag: component
+              value: identity
+        - uuid: a549a928cb374ed3b1a6a2cc51ca8aa6
+          name: 'Input frequency (phase 1)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.4.2.0
+          key: delta.ups.input.frequency.1
+          delay: 60s
+          units: Hz
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          tags:
+            - tag: component
+              value: input
+        - uuid: 6b084c2664c64f7a9702d0e12b7d11a9
+          name: 'Input voltage (phase 1)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.4.3.0
+          key: delta.ups.input.voltage.1
+          delay: 60s
+          units: V
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          tags:
+            - tag: component
+              value: input
+        - uuid: 9984d97d8d37484e857aef98eb477914
+          name: 'Output current (phase 1)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.5.5.0
+          key: delta.ups.output.current.1
+          delay: 60s
+          units: A
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          tags:
+            - tag: component
+              value: output
+        - uuid: 2d22d359363b423a994d7521f03b0355
+          name: 'Output frequency'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.5.2.0
+          key: delta.ups.output.frequency
+          delay: 60s
+          units: Hz
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          tags:
+            - tag: component
+              value: output
+        - uuid: db139aceb43e4977bb4ce70b3bc3d132
+          name: 'Output load (phase 1)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.5.7.0
+          key: delta.ups.output.load.1
+          delay: 60s
+          units: '%'
+          tags:
+            - tag: component
+              value: output
+        - uuid: 8ab27c789c284168a796d042c2c680d6
+          name: 'Output power (phase 1)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.5.6.0
+          key: delta.ups.output.power.1
+          delay: 60s
+          units: W
+          tags:
+            - tag: component
+              value: output
+        - uuid: ae976b44c2504ccaad140ac83dfc1706
+          name: 'Output source'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.5.1.0
+          key: delta.ups.output.source
+          delay: 60s
+          valuemap:
+            name: 'Delta: Output source'
+          tags:
+            - tag: component
+              value: output
+          triggers:
+            - uuid: 740fa9febbb8429d9a91fc95819aabc1
+              expression: last(/Template_Delta_UPS/delta.ups.output.source)<>0
+              name: 'UPS: Input power failure'
+              priority: DISASTER
+              description: 'Output source is not normal. Utility input may be bad or missing.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Delta_UPS/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: output
+            - uuid: 9fe63db83a8d4ca7a64151c464a31a7c
+              expression: last(/Template_Delta_UPS/delta.ups.output.source)=1
+              name: 'UPS: On battery (output)'
+              priority: HIGH
+              description: 'UPS output is powered by battery.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Delta_UPS/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: output
+            - uuid: b61624667ddd4e038ee4fc2f5e75898b
+              expression: last(/Template_Delta_UPS/delta.ups.output.source)=2
+              name: 'UPS: On bypass (output)'
+              priority: AVERAGE
+              description: 'UPS output is on bypass.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Delta_UPS/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: output
+            - uuid: a941369f826b455d9b130cbaef4eb085
+              expression: last(/Template_Delta_UPS/delta.ups.output.source)=5
+              name: 'UPS: On manual bypass (output)'
+              priority: INFO
+              description: 'UPS output is on manual/maintenance bypass.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Delta_UPS/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: output
+            - uuid: d292223ca7cc4a11b557f53fedf273a5
+              expression: last(/Template_Delta_UPS/delta.ups.output.source)=7
+              name: 'UPS: Output source NONE'
+              priority: DISASTER
+              description: 'No source of output power. The system may have opened the output breaker.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Delta_UPS/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: output
+            - uuid: 6eb2d03a2720492cb7e57d2e5964983e
+              expression: last(/Template_Delta_UPS/delta.ups.output.source)=6
+              name: 'UPS: Output source OTHER (fault)'
+              priority: HIGH
+              description: 'Output source is in unknown/other state. Possible UPS fault.'
+              dependencies:
+                - name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+                  expression: 'max(/Template_Delta_UPS/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: output
+        - uuid: 55daaf7c76eb4f1eaf017282ca27e7c3
+          name: 'Output voltage (phase 1)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.5.4.0
+          key: delta.ups.output.voltage.1
+          delay: 60s
+          units: V
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          tags:
+            - tag: component
+              value: output
+        - uuid: f3e7dff099f14703a15b9de16113f27b
+          name: 'UPS type'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2254.2.4.1.19.0
+          key: delta.ups.type
+          delay: 6h
+          valuemap:
+            name: 'Delta: UPS type'
+          tags:
+            - tag: component
+              value: identity
+        - uuid: 5672d5b648f246b69cf727fa49b6d4fb
+          name: 'System hostname (sysName) (inventory Name)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.5.0
+          key: system.hostname
+          delay: 6h
+          value_type: TEXT
+          inventory_link: NAME
+          tags:
+            - tag: component
+              value: identity
+          triggers:
+            - uuid: 738caf104b204f2dbb9339fb69fd67e7
+              expression: change(/Template_Delta_UPS/system.hostname)>0
+              name: 'UPS: Hostname was changed'
+              priority: INFO
+              description: 'UPS hostname (sysName) has changed.'
+              tags:
+                - tag: component
+                  value: system
+        - uuid: 1bec7a46b327480c9a62d33eadc72f30
+          name: 'System uptime'
+          type: SNMP_AGENT
+          snmp_oid: 'SNMPv2-MIB::sysUpTime.0'
+          key: system.uptime
+          delay: 60s
+          units: uptime
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.01'
+          tags:
+            - tag: component
+              value: system
+          triggers:
+            - uuid: 8c6eb5ee40224cfa8721ee2c379e311d
+              expression: last(/Template_Delta_UPS/system.uptime)<600
+              name: 'UPS: Has just been restarted'
+              priority: INFO
+              description: 'UPS uptime is less than 10 minutes, indicating a recent restart.'
+              tags:
+                - tag: component
+                  value: system
+        - uuid: 4a42a6b670df406a9eab2291b7a1cf51
+          name: 'SNMP availability'
+          type: INTERNAL
+          key: 'zabbix[host,snmp,available]'
+          history: 7d
+          trends: '0'
+          description: 'Zabbix internal availability of SNMP interface: 0=not available,1=available,2=unknown.'
+          tags:
+            - tag: component
+              value: status
+          triggers:
+            - uuid: e131b2ceeaff4d4a88e15a7a65a41c11
+              expression: 'max(/Template_Delta_UPS/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              name: 'SNMP: No data collection (SNMP unreachable/auth/timeout)'
+              priority: HIGH
+              description: 'SNMP data collection is unavailable. The problem is recovered when SNMP availability is restored.'
+              manual_close: 'YES'
+              tags:
+                - tag: component
+                  value: status
+      tags:
+        - tag: class
+          value: power
+        - tag: device-type
+          value: ups
+        - tag: target
+          value: delta-ups
+      macros:
+        - macro: '{$SNMP.RECOVERY}'
+          value: 2m
+        - macro: '{$SNMP.TIMEOUT}'
+          value: 5m
+        - macro: '{$UPS_CHARGE_CRIT}'
+          value: '10'
+        - macro: '{$UPS_MIN_REMAIN_CRIT}'
+          value: '5'
+        - macro: '{$UPS_TEMP_CRIT}'
+          value: '40'
+      valuemaps:
+        - uuid: 26b9522a7c8a4d759db3659caa178d08
+          name: 'Delta: Battery charge'
+          mappings:
+            - value: '0'
+              newvalue: floating
+            - value: '1'
+              newvalue: charging
+            - value: '2'
+              newvalue: resting
+            - value: '3'
+              newvalue: discharging
+        - uuid: 8af692b692814ea3b55e4076a37b5f0b
+          name: 'Delta: Battery condition'
+          mappings:
+            - value: '0'
+              newvalue: good
+            - value: '1'
+              newvalue: weak
+            - value: '2'
+              newvalue: replace
+        - uuid: 294dc18217bd4d20a1925750d3a5f486
+          name: 'Delta: Battery status'
+          mappings:
+            - value: '0'
+              newvalue: ok
+            - value: '1'
+              newvalue: low
+            - value: '2'
+              newvalue: depleted
+        - uuid: 8e76f79ea2c149b2944ef494cbcf6a3a
+          name: 'Delta: Output source'
+          mappings:
+            - value: '0'
+              newvalue: normal
+            - value: '1'
+              newvalue: battery
+            - value: '2'
+              newvalue: bypass
+            - value: '3'
+              newvalue: reducing
+            - value: '4'
+              newvalue: boosting
+            - value: '5'
+              newvalue: manualBypass
+            - value: '6'
+              newvalue: other
+            - value: '7'
+              newvalue: none
+        - uuid: 337c839bdf244d26a84407fa7a080b1f
+          name: 'Delta: Test results'
+          mappings:
+            - value: '0'
+              newvalue: noTestsInitiated
+            - value: '1'
+              newvalue: donePass
+            - value: '2'
+              newvalue: inProgress
+            - value: '3'
+              newvalue: generalTestFail
+            - value: '4'
+              newvalue: batteryTestFail
+            - value: '5'
+              newvalue: deepBatteryTestFail
+        - uuid: 96f0f4c24a28444d91b8626f41225f2d
+          name: 'Delta: UPS type'
+          mappings:
+            - value: '1'
+              newvalue: on-line
+            - value: '2'
+              newvalue: off-line
+            - value: '3'
+              newvalue: line-interactive
+            - value: '4'
+              newvalue: 3phase
+            - value: '5'
+              newvalue: split-phase
+  graphs:
+    - uuid: 6073b684524f45bba34be649206ff991
+      name: 'UPS Battery capacity'
+      graph_items:
+        - drawtype: FILLED_REGION
+          color: 09C0E3
+          item:
+            host: Template_Delta_UPS
+            key: delta.ups.battery.capacity
+    - uuid: fb512ffa63c74c8281d96649eac25265
+      name: 'UPS Battery runtime remaining'
+      graph_items:
+        - color: AA00AA
+          item:
+            host: Template_Delta_UPS
+            key: delta.ups.battery.runtime
+    - uuid: 36eb52ce43fe4b8ba2172381343d8cbc
+      name: 'UPS Battery voltage'
+      graph_items:
+        - color: 00AA00
+          item:
+            host: Template_Delta_UPS
+            key: delta.ups.battery.voltage
+    - uuid: a970592779e94292a29ded3437dce7b5
+      name: 'UPS Input voltage'
+      graph_items:
+        - color: FF0000
+          item:
+            host: Template_Delta_UPS
+            key: delta.ups.input.voltage.1
+    - uuid: 73af4ec5a2584f9fb0dab52b2863d450
+      name: 'UPS Output load'
+      graph_items:
+        - color: FF9900
+          item:
+            host: Template_Delta_UPS
+            key: delta.ups.output.load.1
+    - uuid: ee7a884310624d88ad21a84c3a04d439
+      name: 'UPS Output voltage'
+      graph_items:
+        - color: 0000FF
+          item:
+            host: Template_Delta_UPS
+            key: delta.ups.output.voltage.1
+    - uuid: 1bb514b53b44449e8e72c636155aa283
+      name: 'UPS Temperature'
+      graph_items:
+        - color: FF6600
+          item:
+            host: Template_Delta_UPS
+            key: delta.ups.battery.temperature

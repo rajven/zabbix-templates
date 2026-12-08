@@ -1,0 +1,195 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7f97d7470de94c12bf053a5e4bfbc4e9
+      name: Templates/Applications
+  templates:
+    - uuid: 4268ba4dd2e54d3482c708ba005b649e
+      template: 'ICMP by nagios check_icmp'
+      name: 'ICMP by nagios check_icmp'
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: 4845af53435546eea9df2a7bbb866e0e
+          name: 'ICMP check'
+          type: EXTERNAL
+          key: 'check_icmp_parser.sh["{$ICMP.NAGIOS.IP}",{$ICMP.NAGIOS.PACKETS}]'
+          value_type: TEXT
+        - uuid: 686335b3e0f347b3b4a9d6be3c1d7fb8
+          name: 'ICMP packet loss'
+          type: DEPENDENT
+          key: icmp.loss
+          value_type: FLOAT
+          units: '%'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.packet_loss_percent
+          master_item:
+            key: 'check_icmp_parser.sh["{$ICMP.NAGIOS.IP}",{$ICMP.NAGIOS.PACKETS}]'
+          triggers:
+            - uuid: cc6fd2bc7ec94dcba14603a558be866b
+              expression: 'min(/ICMP by nagios check_icmp/icmp.loss,3m)>{$ICMP.NAGIOS.MAX_LOSS}'
+              name: 'High ICMP packet loss to {$ICMP.NAGIOS.IP}'
+              priority: WARNING
+        - uuid: c014a716e7df44f4af22d0b64659e441
+          name: 'ICMP RTA'
+          type: DEPENDENT
+          key: icmp.rta
+          value_type: FLOAT
+          units: ms
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.rta_ms
+          master_item:
+            key: 'check_icmp_parser.sh["{$ICMP.NAGIOS.IP}",{$ICMP.NAGIOS.PACKETS}]'
+          triggers:
+            - uuid: 67c1968a142a426faa5ac46b1a17e3db
+              expression: 'min(/ICMP by nagios check_icmp/icmp.rta,3m)>{$ICMP.NAGIOS.MAX_RTA}'
+              name: 'High ICMP RTA to {$ICMP.NAGIOS.IP}'
+              priority: WARNING
+        - uuid: 5a5bf116da224ee4be28b2d98df81a55
+          name: 'ICMP status'
+          type: DEPENDENT
+          key: icmp.status
+          valuemap:
+            name: 'Service status'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.status
+          master_item:
+            key: 'check_icmp_parser.sh["{$ICMP.NAGIOS.IP}",{$ICMP.NAGIOS.PACKETS}]'
+          triggers:
+            - uuid: 89056c45a828431bb1e35cf4ba6f2c09
+              expression: 'min(/ICMP by nagios check_icmp/icmp.status,3m)<>0'
+              name: '{$ICMP.NAGIOS.IP} is down'
+              priority: HIGH
+      tags:
+        - tag: probe
+          value: icmp
+      macros:
+        - macro: '{$ICMP.NAGIOS.IP}'
+          value: 127.0.0.1
+        - macro: '{$ICMP.NAGIOS.MAX_LOSS}'
+          value: '20'
+        - macro: '{$ICMP.NAGIOS.MAX_RTA}'
+          value: '50'
+        - macro: '{$ICMP.NAGIOS.PACKETS}'
+          value: '5'
+      dashboards:
+        - uuid: 1090be43f2f245358d694b58221f6f72
+          name: 'Host alive'
+          pages:
+            - widgets:
+                - type: item
+                  name: 'Host availability'
+                  width: '12'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: description
+                      value: '{$ICMP.NAGIOS.IP}'
+                    - type: INTEGER
+                      name: desc_v_pos
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'ICMP by nagios check_icmp'
+                        key: icmp.status
+                    - type: INTEGER
+                      name: show.0
+                      value: '1'
+                    - type: INTEGER
+                      name: show.1
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 3BC97D
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: FCCB1D
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: E65660
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: svggraph
+                  name: ICMP
+                  x: '12'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '2'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'ICMP packet loss'
+                    - type: INTEGER
+                      name: ds.1.axisy
+                      value: '1'
+                    - type: STRING
+                      name: ds.1.color
+                      value: 66BB6A
+                    - type: STRING
+                      name: ds.1.items.0
+                      value: 'ICMP RTA'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '10'
+                    - type: INTEGER
+                      name: legend_lines_mode
+                      value: '1'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: reference
+                      value: TUNYJ
+      valuemaps:
+        - uuid: 6f48be6f950c4d02b2c6755776fc5628
+          name: 'Service status'
+          mappings:
+            - value: '0'
+              newvalue: UP
+            - value: '1'
+              newvalue: WARNING
+            - value: '2'
+              newvalue: DOWN
+  graphs:
+    - uuid: ee95fd83228b4aabac951a366dc90fe7
+      name: 'ICMP availability'
+      graph_items:
+        - color: 1A7C11
+          calc_fnc: ALL
+          item:
+            host: 'ICMP by nagios check_icmp'
+            key: icmp.rta
+        - sortorder: '1'
+          color: F44336
+          calc_fnc: ALL
+          item:
+            host: 'ICMP by nagios check_icmp'
+            key: icmp.loss

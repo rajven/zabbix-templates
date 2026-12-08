@@ -1,0 +1,419 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 222a4e2f5bcf4bee9335ff27060d500f
+      name: Templates/Hardware
+  templates:
+    - uuid: 12ef764397b644cc988b361750dafad0
+      template: 'Template Hikvision Camera'
+      name: 'Hikvision Camera'
+      description: |
+        Мониторинг IP-камер и NVR/DVR Hikvision по SNMP.
+        Использует HIKVISION-MIB (enterprise 50001) и HIK-DEVICE-MIB (enterprise 39165).
+        
+        Отслеживание перезагрузок: через sysUpTime (при ребуте значение сбрасывается в 0).
+        
+        Мониторинг:
+        - Статус устройства, online/offline
+        - Использование CPU, памяти, дисков
+        - Серийный номер, версия ПО, MAC-адрес
+        - Диски (LLD) для NVR/DVR
+      groups:
+        - name: Templates/Hardware
+      items:
+        - uuid: 96bd9c393ff14079b3e73c3bc34fd165
+          name: 'Hikvision: CPU Frequency'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.50001.1.201.0
+          key: hik.cpu.frequency
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Частота CPU (hikCPUFrequency), например "2000MHZ"'
+        - uuid: 77252059ab4a47179f5e71f7c35eaf34
+          name: 'Hikvision: CPU Usage %'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.7.0
+          key: hik.cpu.percent
+          delay: 3m
+          history: 30d
+          value_type: FLOAT
+          units: '%'
+          description: 'Загрузка CPU в процентах (cpuPercent из HIK-DEVICE-MIB, OCTET STRING)'
+          preprocessing:
+            - type: REGEX
+              parameters:
+                - (\d+)
+                - \1
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '0'
+          triggers:
+            - uuid: 6077cb0910734c018bf0c3f9e671a1d3
+              expression: 'avg(/Template Hikvision Camera/hik.cpu.percent,10m)>{$HIK.CPU.MAX}'
+              name: 'Hikvision: High CPU usage (> {$HIK.CPU.MAX}% for 10m)'
+              priority: WARNING
+              description: 'Высокая загрузка CPU камеры в течение 10 минут.'
+              manual_close: 'YES'
+        - uuid: cc7ac93a049d4786b07bc095773e3c26
+          name: 'Hikvision: Device Status'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.50001.1.230.0
+          key: hik.device.status
+          delay: 5m
+          history: 30d
+          description: 'Общий статус устройства (hikDeviceStatus)'
+          valuemap:
+            name: 'Hikvision Device Status'
+        - uuid: 7781558555b849cc8b2ebe92346dad91
+          name: 'Hikvision: Device Type String'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.1.0
+          key: hik.device.type.str
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Тип устройства (deviceType из HIK-DEVICE-MIB)'
+        - uuid: f68bab6438ac4d5287d4831e073d6fca
+          name: 'Hikvision: Number of Disks'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.50001.1.240.0
+          key: hik.disk.num
+          delay: 1h
+          history: 30d
+          description: 'Количество локальных дисков (hikDiskNum). Для NVR/DVR.'
+        - uuid: 383187c878284304a8550f2e19086625
+          name: 'Hikvision: Disk Usage %'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.9.0
+          key: hik.disk.percent
+          delay: 5m
+          history: 30d
+          value_type: FLOAT
+          units: '%'
+          description: 'Использование диска в процентах (diskPercent из HIK-DEVICE-MIB)'
+          preprocessing:
+            - type: REGEX
+              parameters:
+                - (\d+)
+                - \1
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '0'
+          triggers:
+            - uuid: be10c0cc61364e55b06c4128d09cf7d4
+              expression: 'last(/Template Hikvision Camera/hik.disk.percent)>{$HIK.DISK.MAX}'
+              name: 'Hikvision: Disk usage is high (> {$HIK.DISK.MAX}%)'
+              priority: WARNING
+              description: 'Дисковое пространство камеры почти заполнено.'
+              manual_close: 'YES'
+        - uuid: d59e50879ece4259882f49ef61447129
+          name: 'Hikvision: Serial Number / Entity Index'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.50001.1.3.0
+          key: hik.entity.index
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Серийный номер / уникальный индекс устройства (hikEntityIndex)'
+          triggers:
+            - uuid: 171ac9b20f7040d29d09ea895832ef73
+              expression: 'last(/Template Hikvision Camera/hik.entity.index,#1)<>last(/Template Hikvision Camera/hik.entity.index,#2) and length(last(/Template Hikvision Camera/hik.entity.index))>0'
+              name: 'Hikvision: Serial number changed (possible hardware replacement)'
+              priority: INFO
+              description: 'Серийный номер изменился. Возможна замена камеры.'
+              manual_close: 'YES'
+        - uuid: 592d9f9bc0bd428ba70ed1a31fb1924e
+          name: 'Hikvision: Device Type'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.50001.1.100.0
+          key: hik.entity.type
+          delay: 1h
+          history: 30d
+          trends: '0'
+          description: 'Тип устройства: DVR, NVR, IPC (hikEntityType)'
+          valuemap:
+            name: 'Hikvision Entity Type'
+        - uuid: ec67eb17637d4bc08e885671f3e13895
+          name: 'Hikvision: Hardware Version'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.2.0
+          key: hik.hard.version
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Версия аппаратного обеспечения (hardwVersion)'
+        - uuid: 91078f305cd145f38093e609cf72f33d
+          name: 'Hikvision: MAC Address'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.4.0
+          key: hik.mac.addr
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'MAC-адрес устройства (macAddr)'
+        - uuid: d37b733f774846f4873c3af3b1551748
+          name: 'Hikvision: Memory Size (HIK-DEVICE-MIB)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.10.0
+          key: hik.mem.size
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Размер памяти (memSize из HIK-DEVICE-MIB, OCTET STRING)'
+        - uuid: ae17acbe6c0d4424a352d674fd50f6ef
+          name: 'Hikvision: Memory Used (HIK-DEVICE-MIB)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.11.0
+          key: hik.mem.used
+          delay: 5m
+          history: 30d
+          value_type: CHAR
+          description: 'Использовано памяти (memUsed из HIK-DEVICE-MIB, OCTET STRING)'
+        - uuid: 096d8b391129434aaadd71716489ccf3
+          name: 'Hikvision: Memory Total (MB)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.50001.1.220.0
+          key: hik.memory.total
+          delay: 1h
+          history: 30d
+          units: MB
+          description: 'Общий объём памяти (hikMemoryCapability)'
+        - uuid: 255c73ca5c77422faf7018e6bae118d4
+          name: 'Hikvision: Memory Usage %'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.50001.1.221.0
+          key: hik.memory.usage
+          delay: 5m
+          history: 30d
+          units: '%'
+          description: 'Использование памяти в процентах (hikMemoryUsage, 0-100)'
+          triggers:
+            - uuid: 4809e949de084c8a87dd6c4730e567b2
+              expression: 'avg(/Template Hikvision Camera/hik.memory.usage,10m)>{$HIK.MEMORY.MAX}'
+              name: 'Hikvision: High memory usage (> {$HIK.MEMORY.MAX}% for 10m)'
+              priority: WARNING
+              description: 'Высокое использование памяти камеры.'
+              manual_close: 'YES'
+        - uuid: 5b293c12379e4fad91970c20669ae7fa
+          name: 'Hikvision: Online Status'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.50001.1.102.0
+          key: hik.online
+          delay: 5m
+          history: 30d
+          description: 'Статус онлайн (hikOnline)'
+          valuemap:
+            name: 'Hikvision Online Status'
+          triggers:
+            - uuid: 5748c857da3d4a33aaba803fb7f3ac13
+              expression: 'last(/Template Hikvision Camera/hik.online)=2'
+              name: 'Hikvision: Device is ABSENT/OFFLINE'
+              priority: HIGH
+              description: 'Камера сообщает статус Absent. Проверьте питание и сеть.'
+              manual_close: 'YES'
+        - uuid: 8523cd09d71943e58f8feeb8dff0f2ec
+          name: 'Hikvision: Software Version'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.3.0
+          key: hik.soft.version
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Версия программного обеспечения (softwVersion)'
+          triggers:
+            - uuid: f4fe5ece7e7e44f2aa9909c9264f2823
+              expression: 'last(/Template Hikvision Camera/hik.soft.version,#1)<>last(/Template Hikvision Camera/hik.soft.version,#2) and length(last(/Template Hikvision Camera/hik.soft.version))>0'
+              name: 'Hikvision: Firmware version changed'
+              priority: INFO
+              description: 'Версия прошивки изменилась (возможно обновление).'
+              manual_close: 'YES'
+        - uuid: b0ca7b5ede6b461dbb9fc804af1e8b47
+          name: 'Hikvision: System Time'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.39165.1.19.0
+          key: hik.sys.time
+          delay: 10m
+          history: 7d
+          value_type: CHAR
+          description: 'Системное время устройства (sysTime из HIK-DEVICE-MIB)'
+        - uuid: eccc3b2bc5b4497a8bfe783de635661d
+          name: 'System Description'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.1.0
+          key: hik.sysdescr
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Описание системы (индикатор доступности SNMP)'
+          triggers:
+            - uuid: c6b617ea53584156bb492ec925ace621
+              expression: 'nodata(/Template Hikvision Camera/hik.sysdescr,15m)=1'
+              name: 'Hikvision: SNMP data not received for 15m'
+              priority: WARNING
+              description: 'Камера не отвечает по SNMP. Проверьте доступность и настройки community.'
+              manual_close: 'YES'
+        - uuid: 24966f332f0240a2b502d83886bf8d1e
+          name: 'System Uptime (raw timeticks)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.3.0
+          key: hik.sysuptime
+          delay: 3m
+          history: 30d
+          units: timeticks
+          description: |
+            Системный uptime в сотнях секунд (TimeTicks).
+            При перезагрузке устройства значение сбрасывается в 0.
+          triggers:
+            - uuid: f4fe5ece7e7e44f2aa9909c9264f2822
+              expression: 'change(/Template Hikvision Camera/hik.sysuptime) < -10000'
+              name: 'Hikvision: Device has been REBOOTED'
+              priority: HIGH
+              description: |
+                Обнаружена перезагрузка камеры!
+                sysUpTime уменьшился, что указывает на перезагрузку устройства.
+                Время работы до ребута: {ITEM.LASTVALUE2}
+              manual_close: 'YES'
+        - uuid: b262a9683a2a40439a7c46de9daacc57
+          name: 'System Uptime (seconds)'
+          type: CALCULATED
+          key: hik.sysuptime.seconds
+          delay: 3m
+          history: 30d
+          units: s
+          params: 'last(//hik.sysuptime) / 100'
+          description: 'Время работы камеры в секундах (для удобства)'
+      discovery_rules:
+        - uuid: 50a06f49960f40958304170231453821
+          name: 'Hikvision Disks Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#DISK_IDX},1.3.6.1.4.1.50001.1.241.1.1,{#DISK_VOLUME},1.3.6.1.4.1.50001.1.241.1.2]'
+          key: hik.disk.discovery
+          delay: 1h
+          description: |
+            Обнаружение локальных дисков (hikDiskTable).
+            Актуально для NVR/DVR, для IP-камер обычно не находит ничего.
+          item_prototypes:
+            - uuid: 43cddf6643eb4c29acf279acc50bdcb9
+              name: 'Disk {#DISK_VOLUME}: Total Capacity (MB)'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.50001.1.241.1.5.{#SNMPINDEX}'
+              key: 'hik.disk.capacity[{#SNMPINDEX}]'
+              delay: 1h
+              history: 30d
+              units: MB
+              description: 'Полная ёмкость диска {#DISK_VOLUME}'
+            - uuid: d56136a020d94a79932242e3d34fd606
+              name: 'Disk {#DISK_VOLUME}: Free Space (MB)'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.50001.1.241.1.4.{#SNMPINDEX}'
+              key: 'hik.disk.free[{#SNMPINDEX}]'
+              delay: 10m
+              history: 30d
+              units: MB
+              description: 'Свободное место на диске {#DISK_VOLUME}'
+            - uuid: 6dc2eeed3e1f4eb8a22b8c12601856a7
+              name: 'Disk {#DISK_VOLUME}: Status'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.50001.1.241.1.3.{#SNMPINDEX}'
+              key: 'hik.disk.status[{#SNMPINDEX}]'
+              delay: 5m
+              history: 30d
+              description: 'Статус диска {#DISK_VOLUME} (hikDiskStatus)'
+              valuemap:
+                name: 'Hikvision Disk Status'
+              trigger_prototypes:
+                - uuid: 80417d9eff114f1db2e788ca7fda1c65
+                  expression: 'last(/Template Hikvision Camera/hik.disk.status[{#SNMPINDEX}])=2'
+                  name: 'Disk {#DISK_VOLUME}: ABNORMAL status'
+                  priority: HIGH
+                  description: 'Диск {#DISK_VOLUME} сообщает об аномальном состоянии.'
+                  manual_close: 'YES'
+                - uuid: e8d8fd75a4c0471aa557864ef540167b
+                  expression: 'last(/Template Hikvision Camera/hik.disk.status[{#SNMPINDEX}])=6'
+                  name: 'Disk {#DISK_VOLUME}: NOT ONLINE'
+                  priority: HIGH
+                  description: 'Диск {#DISK_VOLUME} не в сети.'
+                  manual_close: 'YES'
+                - uuid: ae0b490282d14eed93f9d5de7313e4bc
+                  expression: 'last(/Template Hikvision Camera/hik.disk.status[{#SNMPINDEX}])=3'
+                  name: 'Disk {#DISK_VOLUME}: SMART FAILURE'
+                  priority: DISASTER
+                  description: 'Диск {#DISK_VOLUME} сообщает об ошибке SMART. Требуется немедленная замена!'
+                  manual_close: 'YES'
+            - uuid: 73c339c895e74dfebbb5c379c63789d4
+              name: 'Disk {#DISK_VOLUME}: Usage %'
+              type: CALCULATED
+              key: 'hik.disk.usage[{#SNMPINDEX}]'
+              delay: 10m
+              history: 30d
+              value_type: FLOAT
+              units: '%'
+              params: '(last(//hik.disk.capacity[{#SNMPINDEX}]) > 0) * (100 - (100 * last(//hik.disk.free[{#SNMPINDEX}]) / last(//hik.disk.capacity[{#SNMPINDEX}])))'
+              description: 'Процент использования диска {#DISK_VOLUME}'
+      tags:
+        - tag: class
+          value: camera
+        - tag: device-type
+          value: ipcam
+        - tag: target
+          value: hikvision
+      macros:
+        - macro: '{$HIK.CPU.MAX}'
+          value: '90'
+          description: 'Максимальная загрузка CPU (%)'
+        - macro: '{$HIK.DISK.MAX}'
+          value: '90'
+          description: 'Максимальное использование диска (%)'
+        - macro: '{$HIK.MEMORY.MAX}'
+          value: '90'
+          description: 'Максимальное использование памяти (%)'
+      valuemaps:
+        - uuid: 73c339c895e74dfebbb5c379c63789d4
+          name: 'Hikvision Device Status'
+          mappings:
+            - value: '1'
+              newvalue: Online
+            - value: '2'
+              newvalue: Absent
+            - value: '255'
+              newvalue: Unknown
+        - uuid: e8d8fd75a4c0471aa557864ef540167b
+          name: 'Hikvision Disk Status'
+          mappings:
+            - value: '0'
+              newvalue: Normal
+            - value: '1'
+              newvalue: Unformatted
+            - value: '2'
+              newvalue: Abnormal
+            - value: '3'
+              newvalue: 'SMART failed'
+            - value: '4'
+              newvalue: Mismatch
+            - value: '5'
+              newvalue: Idle
+            - value: '6'
+              newvalue: 'Not Online'
+            - value: '10'
+              newvalue: Repairing
+            - value: '11'
+              newvalue: Formatting
+        - uuid: ff5b2092d07247929277a7f5dfa545d7
+          name: 'Hikvision Entity Type'
+          mappings:
+            - value: '1'
+              newvalue: DVR
+            - value: '2'
+              newvalue: NVR
+            - value: '3'
+              newvalue: IPC
+            - value: '255'
+              newvalue: Unknown
+        - uuid: 43cddf6643eb4c29acf279acc50bdcb9
+          name: 'Hikvision Online Status'
+          mappings:
+            - value: '1'
+              newvalue: Online
+            - value: '2'
+              newvalue: Absent
+            - value: '255'
+              newvalue: Unknown

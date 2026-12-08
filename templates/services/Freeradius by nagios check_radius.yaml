@@ -1,0 +1,115 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7f97d7470de94c12bf053a5e4bfbc4e9
+      name: Templates/Applications
+  templates:
+    - uuid: 5fc71bf4fa2440d899b2589e12c02da0
+      template: 'Freeradius by nagios check_radius'
+      name: 'Freeradius by nagios check_radius'
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: 87ec376e7f954645b074e0239bc57401
+          name: 'Freeradius auth'
+          type: EXTERNAL
+          key: 'check_radius_parser.sh["{$RADIUS.NAGIOS.SERVER}","{$RADIUS.NAGIOS.USER}","{$RADIUS.NAGIOS.PASSWORD}",{$RADIUS.NAGIOS.PORT},"{$RADIUS.NAGIOS.CONFIG}"]'
+          delay: 5m
+          value_type: TEXT
+        - uuid: 0fd5c5865d4a471e8d9c8587868687a1
+          name: 'Freeradius auth status'
+          type: DEPENDENT
+          key: freeradius.status
+          valuemap:
+            name: 'Service status'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.status
+          master_item:
+            key: 'check_radius_parser.sh["{$RADIUS.NAGIOS.SERVER}","{$RADIUS.NAGIOS.USER}","{$RADIUS.NAGIOS.PASSWORD}",{$RADIUS.NAGIOS.PORT},"{$RADIUS.NAGIOS.CONFIG}"]'
+          triggers:
+            - uuid: 227f41b01c3740e5998e3cca4f6d47d0
+              expression: 'last(/Freeradius by nagios check_radius/freeradius.status)<>0'
+              name: 'Freeradius authorization error'
+              priority: WARNING
+      tags:
+        - tag: service
+          value: radius
+      macros:
+        - macro: '{$RADIUS.NAGIOS.CONFIG}'
+          value: /etc/zabbix/external/radius.conf
+        - macro: '{$RADIUS.NAGIOS.PORT}'
+          value: '1812'
+        - macro: '{$RADIUS.NAGIOS.SERVER}'
+          value: 127.0.0.1
+      dashboards:
+        - uuid: 0b6e3a93e63f459c9be477ee15bbee52
+          name: FreeRADIUS
+          pages:
+            - widgets:
+                - type: item
+                  name: 'FreeRADIUS status'
+                  width: '12'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: description
+                      value: '{$RADIUS.NAGIOS.SERVER}'
+                    - type: INTEGER
+                      name: desc_size
+                      value: '20'
+                    - type: INTEGER
+                      name: desc_v_pos
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Freeradius by nagios check_radius'
+                        key: freeradius.status
+                    - type: INTEGER
+                      name: show.0
+                      value: '1'
+                    - type: INTEGER
+                      name: show.1
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 3BC97D
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: FCCB1D
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: E65660
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+      valuemaps:
+        - uuid: 75cfb314e75c4b24804a694aa912cca7
+          name: 'Service status'
+          mappings:
+            - value: '0'
+              newvalue: UP
+            - value: '1'
+              newvalue: WARNING
+            - value: '2'
+              newvalue: DOWN

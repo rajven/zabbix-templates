@@ -1,0 +1,117 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7f97d7470de94c12bf053a5e4bfbc4e9
+      name: Templates/Applications
+  templates:
+    - uuid: 733464b99ad441ccbe469309af5a172a
+      template: 'DHCP by nagios check_dhcp'
+      name: 'DHCP by nagios check_dhcp'
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: 556d5b9c58434c3ea59837188abf6111
+          name: 'Check DHCP'
+          type: EXTERNAL
+          key: 'check_dhcp_parser.sh["{$DHCP.NAGIOS.INTERFACE}","{$DHCP.NAGIOS.OFFERED_IP}"]'
+          delay: 5m
+          value_type: TEXT
+        - uuid: a4471b53d4554f18b5b4ac6b770bcd2f
+          name: 'DHCP offered IP'
+          type: DEPENDENT
+          key: dhcp.offered_ip
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.offered_ip
+          master_item:
+            key: 'check_dhcp_parser.sh["{$DHCP.NAGIOS.INTERFACE}","{$DHCP.NAGIOS.OFFERED_IP}"]'
+          triggers:
+            - uuid: 4e03ee5e764744138f44085a6f6f6ea8
+              expression: 'last(/DHCP by nagios check_dhcp/dhcp.offered_ip)<>"{$DHCP.NAGIOS.OFFERED_IP}"'
+              name: 'DHCP illegal IP offered'
+              priority: HIGH
+        - uuid: d24afb484882442b8d0a6242c1b0beba
+          name: 'DHCP status'
+          type: DEPENDENT
+          key: dhcp.status
+          valuemap:
+            name: 'Service status'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.status
+          master_item:
+            key: 'check_dhcp_parser.sh["{$DHCP.NAGIOS.INTERFACE}","{$DHCP.NAGIOS.OFFERED_IP}"]'
+          triggers:
+            - uuid: 0fba8693329a4d68adb874469574885b
+              expression: 'min(/DHCP by nagios check_dhcp/dhcp.status,10m)<>0'
+              name: 'DHCP service is unavailable'
+              priority: DISASTER
+      tags:
+        - tag: service
+          value: dhcpd
+      macros:
+        - macro: '{$DHCP.NAGIOS.INTERFACE}'
+          value: eth0
+        - macro: '{$DHCP.NAGIOS.OFFERED_IP}'
+          value: 192.168.0.10
+      dashboards:
+        - uuid: 4d13a8b6d20647d3a03cee08b788bcd0
+          name: DHCPD
+          pages:
+            - widgets:
+                - type: item
+                  name: DHCPD
+                  width: '12'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'DHCP by nagios check_dhcp'
+                        key: dhcp.status
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 3BC97D
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: FCCB1D
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: E65660
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+      valuemaps:
+        - uuid: 8ad164232b1f4e55b1c2af4ed0c5b35f
+          name: 'Service status'
+          mappings:
+            - value: '0'
+              newvalue: UP
+            - value: '1'
+              newvalue: WARNING
+            - value: '2'
+              newvalue: DOWN

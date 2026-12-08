@@ -1,0 +1,99 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7df96b18c230490a9a0a9e2307226338
+      name: Templates
+  templates:
+    - uuid: 374f8341948543638174ffa4923e76aa
+      template: 'Template SMS Aero Balance'
+      name: 'Template SMS Aero Balance'
+      description: |
+        Мониторинг баланса SMS Aero через HTTP API.
+        Проверяет остаток средств (cache) с порогами WARNING и CRITICAL.
+      groups:
+        - name: Templates
+      items:
+        - uuid: 59dd9bcb82a24457940a057662c0e0e5
+          name: 'SMS Aero: Cache (Available for SMS)'
+          type: DEPENDENT
+          key: smsaero.cache
+          history: 30d
+          value_type: FLOAT
+          units: RUB
+          description: |
+            Доступный остаток для отправки SMS.
+            Триггеры WARNING и CRITICAL настроены на это значение.
+          preprocessing:
+            - type: REGEX
+              parameters:
+                - 'balance=([0-9.]+)'
+                - \1
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '0'
+          master_item:
+            key: smsaero.raw.response
+          triggers:
+            - uuid: 219352fdb7964a7c985bf8acca0bdc61
+              expression: 'last(/Template SMS Aero Balance/smsaero.cache)<{$SMSAERO.CACHE.CRIT}'
+              name: 'SMS Aero: Cache critically low (<{$SMSAERO.CACHE.CRIT} RUB)'
+              priority: HIGH
+              description: |
+                Критически низкий остаток для отправки SMS!
+                Текущий баланс: {ITEM.VALUE}
+                Порог: {$SMSAERO.CACHE.CRIT} RUB
+                Требуется немедленное пополнение!
+              manual_close: 'YES'
+            - uuid: 36e77f9d88374404a95374fed983ceb5
+              expression: 'last(/Template SMS Aero Balance/smsaero.cache)<{$SMSAERO.CACHE.WARN} and last(/Template SMS Aero Balance/smsaero.cache)>={$SMSAERO.CACHE.CRIT}'
+              name: 'SMS Aero: Cache low (<{$SMSAERO.CACHE.WARN} RUB)'
+              priority: WARNING
+              description: |
+                Низкий остаток для отправки SMS.
+                Текущий баланс: {ITEM.VALUE}
+                Порог WARNING: {$SMSAERO.CACHE.WARN} RUB
+                Рекомендуется пополнить баланс.
+              manual_close: 'YES'
+        - uuid: 9e009a4c92504fa6b71aaf04eac4fbee
+          name: 'SMS Aero: Raw API Response'
+          type: HTTP_AGENT
+          key: smsaero.raw.response
+          delay: 1h
+          history: '0'
+          value_type: TEXT
+          description: 'Сырой ответ от SMS Aero API'
+          timeout: 30s
+          url: 'https://gate.smsaero.ru/balance/'
+          posts: 'user={$SMSAERO.LOGIN}&password={$SMSAERO.PASSWORD.MD5}'
+          headers:
+            - name: Content-Type
+              value: application/x-www-form-urlencoded
+          request_method: POST
+          triggers:
+            - uuid: f92cbe3a681f44abbbab0b3b81c1c308
+              expression: 'nodata(/Template SMS Aero Balance/smsaero.raw.response,2h)=1'
+              name: 'SMS Aero: no data received for 2h'
+              priority: WARNING
+              description: 'Не удалось получить данные от SMS Aero API в течение 2 часов.'
+              manual_close: 'YES'
+      macros:
+        - macro: '{$SMSAERO.CACHE.CRIT}'
+          value: '200'
+          description: 'Порог CRITICAL для остатка (RUB)'
+        - macro: '{$SMSAERO.CACHE.WARN}'
+          value: '1000'
+          description: 'Порог WARNING для остатка (RUB)'
+        - macro: '{$SMSAERO.LOGIN}'
+          value: your_login@example.com
+          description: 'Логин SMS Aero (email или номер телефона)'
+        - macro: '{$SMSAERO.PASSWORD.MD5}'
+          type: SECRET_TEXT
+          description: 'MD5 хеш пароля SMS Aero (генерируется: echo -n "password" | md5sum)'
+  graphs:
+    - uuid: a80338bed393440baf939ab42421a568
+      name: 'SMS Aero Balance'
+      graph_items:
+        - color: 1A7C11
+          calc_fnc: MIN
+          item:
+            host: 'Template SMS Aero Balance'
+            key: smsaero.cache

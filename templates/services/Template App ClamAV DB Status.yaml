@@ -1,0 +1,235 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7df96b18c230490a9a0a9e2307226338
+      name: Templates
+  templates:
+    - uuid: 4a09d2690e604000ae4f42a130c4c8b1
+      template: 'Template App ClamAV DB Status'
+      name: 'Template App ClamAV DB Status'
+      description: |
+        Мониторинг состояния баз ClamAV через HTTP API.
+        Проверяет актуальность версий main, daily, bytecode и возраст последнего запуска скрипта обновления.
+      groups:
+        - name: Templates
+      items:
+        - uuid: 7bb9125f014546c3a9f103565ea83e6b
+          name: 'ClamAV: Локальная версия bytecode'
+          type: DEPENDENT
+          key: 'clamav.db.local[bytecode]'
+          history: 7d
+          value_type: FLOAT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.bytecode.local
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '0'
+          master_item:
+            key: clamav.status.json
+        - uuid: 339a9382d09c4c97844caceaf89e3e1a
+          name: 'ClamAV: Локальная версия daily'
+          type: DEPENDENT
+          key: 'clamav.db.local[daily]'
+          history: 7d
+          value_type: FLOAT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.daily.local
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '0'
+          master_item:
+            key: clamav.status.json
+        - uuid: 59360d492dd34ad5b667f598061dbe22
+          name: 'ClamAV: Локальная версия main'
+          type: DEPENDENT
+          key: 'clamav.db.local[main]'
+          history: 7d
+          value_type: FLOAT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.main.local
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '0'
+          master_item:
+            key: clamav.status.json
+        - uuid: 0e0ed44bc6944182b826a968371c370e
+          name: 'ClamAV: Удаленная версия bytecode'
+          type: DEPENDENT
+          key: 'clamav.db.remote[bytecode]'
+          history: 7d
+          value_type: FLOAT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.bytecode.remote
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '0'
+          master_item:
+            key: clamav.status.json
+        - uuid: 6eff747956a6499690e197d983eb54c1
+          name: 'ClamAV: Удаленная версия daily'
+          type: DEPENDENT
+          key: 'clamav.db.remote[daily]'
+          history: 7d
+          value_type: FLOAT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.daily.remote
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '0'
+          master_item:
+            key: clamav.status.json
+        - uuid: 6d0f3f733b7c40c6acbfef0cb3713ffa
+          name: 'ClamAV: Удаленная версия main'
+          type: DEPENDENT
+          key: 'clamav.db.remote[main]'
+          history: 7d
+          value_type: FLOAT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.main.remote
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '0'
+          master_item:
+            key: clamav.status.json
+        - uuid: b03cc3dd4258466b95ad49b5bbb0fffb
+          name: 'ClamAV: Статус базы bytecode'
+          type: DEPENDENT
+          key: 'clamav.db.status[bytecode]'
+          history: 7d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.bytecode.status
+              error_handler: CUSTOM_VALUE
+              error_handler_params: unknown
+          master_item:
+            key: clamav.status.json
+          tags:
+            - tag: component
+              value: clamav
+            - tag: database
+              value: bytecode
+          triggers:
+            - uuid: 19770f501f9b45028133ac50ad9a2100
+              expression: 'last(/Template App ClamAV DB Status/clamav.db.status[bytecode])<>"ok"'
+              name: 'ClamAV: База bytecode устарела или отсутствует на {HOST.NAME}'
+              priority: AVERAGE
+              description: |
+                Статус базы bytecode: {ITEM.LASTVALUE1}. Ожидаемый статус: ok.
+                Проверьте работу скрипта clamavdownloader.pl.
+              manual_close: 'YES'
+              tags:
+                - tag: component
+                  value: clamav
+        - uuid: 0ce77b95736f4c3f8cab8767975e1885
+          name: 'ClamAV: Статус базы daily'
+          type: DEPENDENT
+          key: 'clamav.db.status[daily]'
+          history: 7d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.daily.status
+              error_handler: CUSTOM_VALUE
+              error_handler_params: unknown
+          master_item:
+            key: clamav.status.json
+          tags:
+            - tag: component
+              value: clamav
+            - tag: database
+              value: daily
+          triggers:
+            - uuid: d0960ff17b0e4daf83023b39cc1d5020
+              expression: 'last(/Template App ClamAV DB Status/clamav.db.status[daily])<>"ok"'
+              name: 'ClamAV: База daily устарела или отсутствует на {HOST.NAME}'
+              priority: HIGH
+              description: |
+                Статус базы daily: {ITEM.LASTVALUE1}. Ожидаемый статус: ok.
+                Проверьте работу скрипта clamavdownloader.pl и наличие свободного места на диске.
+              manual_close: 'YES'
+              tags:
+                - tag: component
+                  value: clamav
+        - uuid: 2f991f80528b4edeb3fcffb4f4de9d6c
+          name: 'ClamAV: Статус базы main'
+          type: DEPENDENT
+          key: 'clamav.db.status[main]'
+          history: 7d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.main.status
+              error_handler: CUSTOM_VALUE
+              error_handler_params: unknown
+          master_item:
+            key: clamav.status.json
+          tags:
+            - tag: component
+              value: clamav
+            - tag: database
+              value: main
+          triggers:
+            - uuid: ec13a47515e0481ea9965db36c1cfdc8
+              expression: 'last(/Template App ClamAV DB Status/clamav.db.status[main])<>"ok"'
+              name: 'ClamAV: База main устарела или отсутствует на {HOST.NAME}'
+              priority: HIGH
+              description: |
+                Статус базы main: {ITEM.LASTVALUE1}. Ожидаемый статус: ok.
+                Проверьте работу скрипта clamavdownloader.pl и наличие свободного места на диске.
+              manual_close: 'YES'
+              tags:
+                - tag: component
+                  value: clamav
+        - uuid: 4d9abcd3e68c44b3aec8f0ea2343e97f
+          name: 'ClamAV: Возраст последнего запуска скрипта'
+          type: DEPENDENT
+          key: clamav.script.age
+          history: 7d
+          value_type: FLOAT
+          units: s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.script_age
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '999999'
+          master_item:
+            key: clamav.status.json
+          triggers:
+            - uuid: d838a8a01ee04ba3aa68ef2e1bc0c49f
+              expression: 'last(/Template App ClamAV DB Status/clamav.script.age)>86400'
+              name: 'ClamAV: Скрипт обновления не запускался более 24 часов на {HOST.NAME}'
+              priority: WARNING
+              description: |
+                Возраст файла dns.txt (индикатор последнего запуска) составляет {ITEM.LASTVALUE1} секунд.
+                Проверьте cron-задачу или логи perl-скрипта clamavdownloader.pl.
+              manual_close: 'YES'
+              tags:
+                - tag: component
+                  value: clamav
+        - uuid: 86eb53b40261432d9a08e54ac1ce441e
+          name: 'ClamAV: Получить статус баз (JSON)'
+          type: HTTP_AGENT
+          key: clamav.status.json
+          delay: 1h
+          history: 1d
+          value_type: TEXT
+          timeout: 10s
+          url: '{$CLAMAV.STATUS.URL}'
+          tags:
+            - tag: component
+              value: clamav
+      macros:
+        - macro: '{$CLAMAV.STATUS.URL}'
+          value: 'http://{HOST.CONN}/clamav/status.php'
+          description: 'URL для получения JSON-статуса баз ClamAV'

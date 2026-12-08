@@ -1,0 +1,411 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7df96b18c230490a9a0a9e2307226338
+      name: Templates
+  templates:
+    - uuid: c095cb597e4c462eb93f9657ce661234
+      template: 'Template Printer OKI'
+      name: 'Template Printer OKI'
+      description: |
+        Мониторинг принтеров OKI (MC883, MC873, ES8473 и совместимых).
+        Использует стандартные Printer-MIB OIDs + OKI enterprise OIDs (1.3.6.1.4.1.2001).
+        
+        Особенности OKI:
+        - Принтер уже считает процент остатка (0-100) в OID prtMarkerSuppliesLevel
+        - Max capacity = 100 для toners/drums (в %), Belt/Fuser измеряются в Impression
+        - Image Drum, Belt Unit, Fuser Unit имеют отдельные пороги предупреждения
+      groups:
+        - name: Templates
+      items:
+        - uuid: df6153dab0254e74b353a47747e3b292
+          name: 'Printer: Consumables Raw SNMP Data'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.2.1.43.11.1.1.3.1,1.3.6.1.2.1.43.11.1.1.5.1,1.3.6.1.2.1.43.11.1.1.6.1,1.3.6.1.2.1.43.11.1.1.8.1,1.3.6.1.2.1.43.11.1.1.9.1]'
+          key: printer.consum.raw
+          delay: 30m
+          history: '0'
+          value_type: TEXT
+          description: 'Сырой SNMP walk по таблице prtMarkerSupplies'
+          timeout: 30s
+        - uuid: 568e0c5bc997456091a470df11f5c494
+          name: 'Printer: Display Message (OKI)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2001.1.3.1.1.7.1.2.1.1
+          key: printer.display.oki
+          delay: 5m
+          history: 7d
+          value_type: CHAR
+          description: 'Текущее сообщение на дисплее OKI'
+        - uuid: 4036d5d93257497b98389d4f41335fee
+          name: 'Printer: Model'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.25.3.2.1.3.1
+          key: printer.model
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Модель принтера (hrDeviceDescr)'
+        - uuid: 05c58c722d8c440e934e7aad4e2a6642
+          name: 'Printer: Page Count'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.43.10.2.1.4.1.1
+          key: printer.pagecount
+          delay: 1h
+          history: 90d
+          units: pages
+          description: 'Общий счётчик страниц (prtMarkerLifeCount)'
+        - uuid: f7a346babbc3457899b6791d45b7eb02
+          name: 'Printer: Serial Number'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.43.5.1.1.17.1
+          key: printer.serial
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'Серийный номер (prtGeneralSerialNumber)'
+          triggers:
+            - uuid: a7ab8c1c7cf242dd845cb166cb93c3bc
+              expression: 'last(/Template Printer OKI/printer.serial,#1)<>last(/Template Printer OKI/printer.serial,#2) and length(last(/Template Printer OKI/printer.serial))>0'
+              name: 'Printer: Serial Number changed (possible hardware replacement)'
+              priority: INFO
+              manual_close: 'YES'
+        - uuid: 70e864cea6614ee997c17754ebb3c747
+          name: 'Printer: Status (hrPrinterStatus)'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.25.3.5.1.1.1
+          key: printer.status
+          delay: 5m
+          history: 30d
+          valuemap:
+            name: hrPrinterStatus
+          triggers:
+            - uuid: e832f7379704482d8e9db85c992351f9
+              expression: 'nodata(/Template Printer OKI/printer.status,15m)=1'
+              name: 'Printer: no SNMP data for 15m'
+              priority: WARNING
+              manual_close: 'YES'
+        - uuid: a4d839b0b6814732915d95fe33860da2
+          name: 'Printer: Paper Trays Raw SNMP Data'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.2.1.43.8.2.1.9.1,1.3.6.1.2.1.43.8.2.1.10.1,1.3.6.1.2.1.43.8.2.1.12.1,1.3.6.1.2.1.43.8.2.1.13.1]'
+          key: printer.trays.raw
+          delay: 30m
+          history: '0'
+          value_type: TEXT
+          description: 'Сырой SNMP walk по таблице prtInput'
+          timeout: 30s
+      discovery_rules:
+        - uuid: cedb520760604ad0bde389caebb04168
+          name: 'Printer Consumables Discovery'
+          type: DEPENDENT
+          key: printer.consumables.discovery
+          description: 'Обнаружение расходных материалов (тонеры, image drums, belt, fuser)'
+          item_prototypes:
+            - uuid: bc1a8b52862a4021a0aafe08e3098c4c
+              name: 'Printer: {#CONSUM_NAME} (raw level)'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.43.11.1.1.9.1.{#SNMPINDEX}'
+              key: 'printer.consum.level[{#SNMPINDEX}]'
+              delay: 30m
+              history: 30d
+              value_type: FLOAT
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - |
+                      var v = parseFloat(value);
+                      if (isNaN(v)) return -99;
+                      return v;
+            - uuid: 47f4d94c70a04b94bd0b02a365f86849
+              name: 'Printer: {#CONSUM_NAME} (max capacity)'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.43.11.1.1.8.1.{#SNMPINDEX}'
+              key: 'printer.consum.max[{#SNMPINDEX}]'
+              delay: 1h
+              history: 30d
+              value_type: FLOAT
+            - uuid: 3ec8e6638853456f9bc2b24aeaa4395c
+              name: 'Printer: {#CONSUM_NAME} level %'
+              type: CALCULATED
+              key: 'printer.consum.percent[{#SNMPINDEX}]'
+              delay: 30m
+              history: 30d
+              value_type: FLOAT
+              units: '%'
+              params: |
+                (last(//printer.consum.max[{#SNMPINDEX}]) = 100) * last(//printer.consum.level[{#SNMPINDEX}])
+                + (last(//printer.consum.max[{#SNMPINDEX}]) <> 100 and last(//printer.consum.max[{#SNMPINDEX}]) > 0) * (100 * last(//printer.consum.level[{#SNMPINDEX}]) / (last(//printer.consum.max[{#SNMPINDEX}]) + 0.0001))
+          trigger_prototypes:
+            - uuid: 637edebe218146f9a7e686ef1df6619d
+              expression: 'last(/Template Printer OKI/printer.consum.percent[{#SNMPINDEX}])<{$PRINTER.CONSUM.CRIT:"{#CONSUM_NAME}"} and last(/Template Printer OKI/printer.consum.percent[{#SNMPINDEX}])>=0 and last(/Template Printer OKI/printer.consum.max[{#SNMPINDEX}])>0'
+              name: 'Printer: {#CONSUM_NAME} critically low (<{$PRINTER.CONSUM.CRIT:"{#CONSUM_NAME}"}%)'
+              priority: HIGH
+              manual_close: 'YES'
+            - uuid: fe77dcfcaa1d44cea580713a8e6ad9b4
+              expression: 'last(/Template Printer OKI/printer.consum.percent[{#SNMPINDEX}])<{$PRINTER.CONSUM.WARN:"{#CONSUM_NAME}"} and last(/Template Printer OKI/printer.consum.percent[{#SNMPINDEX}])>={$PRINTER.CONSUM.CRIT:"{#CONSUM_NAME}"} and last(/Template Printer OKI/printer.consum.max[{#SNMPINDEX}])>0'
+              name: 'Printer: {#CONSUM_NAME} low (<{$PRINTER.CONSUM.WARN:"{#CONSUM_NAME}"}%)'
+              priority: WARNING
+              manual_close: 'YES'
+          master_item:
+            key: printer.consum.raw
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  function decodeUtf8(bytes) {
+                    var result = '';
+                    var i = 0;
+                    while (i < bytes.length) {
+                      var b1 = bytes[i];
+                      if (b1 < 0x80) { result += String.fromCharCode(b1); i++; }
+                      else if (b1 < 0xE0) {
+                        var b2 = bytes[i+1] || 0;
+                        result += String.fromCharCode(((b1 & 0x1F) << 6) | (b2 & 0x3F));
+                        i += 2;
+                      } else if (b1 < 0xF0) {
+                        var b2 = bytes[i+1] || 0;
+                        var b3 = bytes[i+2] || 0;
+                        result += String.fromCharCode(((b1 & 0x0F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F));
+                        i += 3;
+                      } else { i += 4; }
+                    }
+                    return result;
+                  }
+                  function decodeValue(s) {
+                    if (!s) return '';
+                    s = String(s).trim();
+                    var m = s.match(/^Hex-STRING:\s*(.*)$/i);
+                    if (m) {
+                      var hex = m[1].replace(/\s+/g, '');
+                      var bytes = [];
+                      for (var i = 0; i < hex.length; i += 2) {
+                        var byte = parseInt(hex.substr(i, 2), 16);
+                        if (!isNaN(byte)) bytes.push(byte);
+                      }
+                      return decodeUtf8(bytes).replace(/[\u0000-\u001F\u007F]/g, '').trim();
+                    }
+                    return s.replace(/^["']|["']$/g, '').replace(/^STRING:\s*/i, '').trim();
+                  }
+                  function parseNum(s) {
+                    if (!s) return '';
+                    s = String(s).trim();
+                    var m = s.match(/^-?\d+$/);
+                    if (m) return s;
+                    m = s.match(/INTEGER:\s*(-?\d+)/i);
+                    if (m) return m[1];
+                    return s.replace(/^[^:]*:\s*/, '').trim();
+                  }
+                  var lines = value.split('\n');
+                  var consums = {};
+                  for (var i = 0; i < lines.length; i++) {
+                    var line = lines[i];
+                    var m = line.match(/1\.3\.6\.1\.2\.1\.43\.11\.1\.1\.(\d+)\.1\.(\d+)\s*=\s*(.*)$/);
+                    if (!m) continue;
+                    var col = m[1], idx = m[2], val = m[3];
+                    if (!consums[idx]) consums[idx] = {idx: idx};
+                    if (col === '3') consums[idx].unit = parseNum(val);
+                    if (col === '5') consums[idx].type = parseNum(val);
+                    if (col === '6') consums[idx].name = decodeValue(val);
+                    if (col === '8') consums[idx].max  = parseNum(val);
+                    if (col === '9') consums[idx].level = parseNum(val);
+                  }
+                  var result = [];
+                  for (var idx in consums) {
+                    var c = consums[idx];
+                    if (!c.level) continue;
+                    var displayName = (c.name && c.name !== '') ? c.name : ('Consumable ' + idx);
+                    result.push({
+                      '{#SNMPINDEX}': idx,
+                      '{#CONSUM_NAME}': displayName,
+                      '{#CONSUM_TYPE}': c.type || '',
+                      '{#CONSUM_UNIT}': c.unit || ''
+                    });
+                  }
+                  return JSON.stringify(result);
+        - uuid: db5e7fdf0fed40dea29a1e8ce8140489
+          name: 'Printer Paper Trays Discovery'
+          type: DEPENDENT
+          key: printer.trays.discovery
+          status: DISABLED
+          description: 'Обнаружение лотков бумаги с декодированием Hex-STRING'
+          item_prototypes:
+            - uuid: 875fbc7119c54345bd981d01c24d2a65
+              name: 'Printer: {#TRAY_NAME} ({#TRAY_MEDIA}) raw level'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.43.8.2.1.10.1.{#SNMPINDEX}'
+              key: 'printer.tray.level[{#SNMPINDEX}]'
+              delay: 30m
+              history: 30d
+              value_type: FLOAT
+              units: sheets
+              trigger_prototypes:
+                - uuid: d0eba875ac1a4595a689862bb00d9193
+                  expression: 'last(/Template Printer OKI/printer.tray.level[{#SNMPINDEX}])=0'
+                  name: 'Printer: {#TRAY_NAME} ({#TRAY_MEDIA}) is EMPTY'
+                  priority: INFO
+                  manual_close: 'YES'
+            - uuid: 05eb5fac5ddd4ceaab2f1a204a300e61
+              name: 'Printer: {#TRAY_NAME} ({#TRAY_MEDIA}) max capacity'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.43.8.2.1.9.1.{#SNMPINDEX}'
+              key: 'printer.tray.max[{#SNMPINDEX}]'
+              delay: 1h
+              history: 30d
+              value_type: FLOAT
+              units: sheets
+            - uuid: 47ef14944bf7419fb5e3c7e76ef57eda
+              name: 'Printer: {#TRAY_NAME} ({#TRAY_MEDIA}) level %'
+              type: CALCULATED
+              key: 'printer.tray.percent[{#SNMPINDEX}]'
+              delay: 30m
+              history: 30d
+              value_type: FLOAT
+              units: '%'
+              params: |
+                (last(//printer.tray.max[{#SNMPINDEX}]) = 100) * last(//printer.tray.level[{#SNMPINDEX}])
+                + (last(//printer.tray.max[{#SNMPINDEX}]) <> 100 and last(//printer.tray.max[{#SNMPINDEX}]) > 0) * (100 * last(//printer.tray.level[{#SNMPINDEX}]) / (last(//printer.tray.max[{#SNMPINDEX}]) + 0.0001))
+          trigger_prototypes:
+            - uuid: fb82664f8abd4e0eb26e54c825aa9fd6
+              expression: 'last(/Template Printer OKI/printer.tray.percent[{#SNMPINDEX}])<{$PRINTER.TRAY.CRIT:"{#TRAY_NAME}"} and last(/Template Printer OKI/printer.tray.percent[{#SNMPINDEX}])>=0 and last(/Template Printer OKI/printer.tray.max[{#SNMPINDEX}])>0'
+              name: 'Printer: {#TRAY_NAME} ({#TRAY_MEDIA}) critically low'
+              priority: INFO
+              manual_close: 'YES'
+            - uuid: d2d1077548694e52894bfd7fac38fd7d
+              expression: 'last(/Template Printer OKI/printer.tray.percent[{#SNMPINDEX}])<{$PRINTER.TRAY.WARN:"{#TRAY_NAME}"} and last(/Template Printer OKI/printer.tray.percent[{#SNMPINDEX}])>={$PRINTER.TRAY.CRIT:"{#TRAY_NAME}"} and last(/Template Printer OKI/printer.tray.max[{#SNMPINDEX}])>0'
+              name: 'Printer: {#TRAY_NAME} ({#TRAY_MEDIA}) low'
+              priority: INFO
+              manual_close: 'YES'
+          master_item:
+            key: printer.trays.raw
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  function decodeUtf8(bytes) {
+                    var result = '';
+                    var i = 0;
+                    while (i < bytes.length) {
+                      var b1 = bytes[i];
+                      if (b1 < 0x80) { result += String.fromCharCode(b1); i++; }
+                      else if (b1 < 0xE0) {
+                        var b2 = bytes[i+1] || 0;
+                        result += String.fromCharCode(((b1 & 0x1F) << 6) | (b2 & 0x3F));
+                        i += 2;
+                      } else if (b1 < 0xF0) {
+                        var b2 = bytes[i+1] || 0;
+                        var b3 = bytes[i+2] || 0;
+                        result += String.fromCharCode(((b1 & 0x0F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F));
+                        i += 3;
+                      } else { i += 4; }
+                    }
+                    return result;
+                  }
+                  function decodeValue(s) {
+                    if (!s) return '';
+                    s = String(s).trim();
+                    var m = s.match(/^Hex-STRING:\s*(.*)$/i);
+                    if (m) {
+                      var hex = m[1].replace(/\s+/g, '');
+                      var bytes = [];
+                      for (var i = 0; i < hex.length; i += 2) {
+                        var byte = parseInt(hex.substr(i, 2), 16);
+                        if (!isNaN(byte)) bytes.push(byte);
+                      }
+                      return decodeUtf8(bytes).replace(/[\u0000-\u001F\u007F]/g, '').trim();
+                    }
+                    return s.replace(/^["']|["']$/g, '').replace(/^STRING:\s*/i, '').trim();
+                  }
+                  function parseNum(s) {
+                    if (!s) return '';
+                    s = String(s).trim();
+                    var m = s.match(/^-?\d+$/);
+                    if (m) return s;
+                    m = s.match(/INTEGER:\s*(-?\d+)/i);
+                    if (m) return m[1];
+                    return s.replace(/^[^:]*:\s*/, '').trim();
+                  }
+                  var lines = value.split('\n');
+                  var trays = {};
+                  for (var i = 0; i < lines.length; i++) {
+                    var line = lines[i];
+                    var m = line.match(/1\.3\.6\.1\.2\.1\.43\.8\.2\.1\.(\d+)\.1\.(\d+)\s*=\s*(.*)$/);
+                    if (!m) continue;
+                    var col = m[1], idx = m[2], val = m[3];
+                    if (!trays[idx]) trays[idx] = {idx: idx};
+                    if (col === '9')  trays[idx].max   = parseNum(val);
+                    if (col === '10') trays[idx].level = parseNum(val);
+                    if (col === '12') trays[idx].media = decodeValue(val);
+                    if (col === '13') trays[idx].name  = decodeValue(val);
+                  }
+                  var result = [];
+                  for (var idx in trays) {
+                    var t = trays[idx];
+                    if (!t.level) continue;
+                    var displayName = (t.name && t.name !== '') ? t.name : ('Tray ' + idx);
+                    var mediaName = (t.media && t.media !== '') ? t.media : '';
+                    result.push({
+                      '{#SNMPINDEX}': idx,
+                      '{#TRAY_NAME}': displayName,
+                      '{#TRAY_MEDIA}': mediaName
+                    });
+                  }
+                  return JSON.stringify(result);
+      tags:
+        - tag: class
+          value: printer
+        - tag: device-type
+          value: printer
+        - tag: target
+          value: oki
+      macros:
+        - macro: '{$PRINTER.CONSUM.CRIT}'
+          value: '5'
+          description: 'Порог CRITICAL для расходников по умолчанию (%)'
+        - macro: '{$PRINTER.CONSUM.CRIT:"Belt Unit OKI DATA CORP"}'
+          value: '10'
+          description: 'CRITICAL для Belt Unit (OKI)'
+        - macro: '{$PRINTER.CONSUM.CRIT:"Fuser Unit OKI DATA CORP"}'
+          value: '10'
+          description: 'CRITICAL для Fuser Unit (OKI)'
+        - macro: '{$PRINTER.CONSUM.WARN}'
+          value: '20'
+          description: 'Порог WARNING для расходников по умолчанию (%)'
+        - macro: '{$PRINTER.CONSUM.WARN:"Belt Unit OKI DATA CORP"}'
+          value: '20'
+          description: 'WARNING для Belt Unit (OKI)'
+        - macro: '{$PRINTER.CONSUM.WARN:"Black Image Drum Unit OKI DATA CORP"}'
+          value: '15'
+          description: 'WARNING для Black Image Drum (OKI)'
+        - macro: '{$PRINTER.CONSUM.WARN:"Cyan Image Drum Unit OKI DATA CORP"}'
+          value: '15'
+          description: 'WARNING для Cyan Image Drum (OKI)'
+        - macro: '{$PRINTER.CONSUM.WARN:"Fuser Unit OKI DATA CORP"}'
+          value: '20'
+          description: 'WARNING для Fuser Unit (OKI)'
+        - macro: '{$PRINTER.CONSUM.WARN:"Magenta Image Drum Unit OKI DATA CORP"}'
+          value: '15'
+          description: 'WARNING для Magenta Image Drum (OKI)'
+        - macro: '{$PRINTER.CONSUM.WARN:"Yellow Image Drum Unit OKI DATA CORP"}'
+          value: '15'
+          description: 'WARNING для Yellow Image Drum (OKI)'
+        - macro: '{$PRINTER.TRAY.CRIT}'
+          value: '5'
+          description: 'Порог CRITICAL для лотков по умолчанию (%)'
+        - macro: '{$PRINTER.TRAY.WARN}'
+          value: '15'
+          description: 'Порог WARNING для лотков по умолчанию (%)'
+      valuemaps:
+        - uuid: 758db131913b4bc68bdfb419fe87cf47
+          name: hrPrinterStatus
+          mappings:
+            - value: '1'
+              newvalue: other
+            - value: '2'
+              newvalue: unknown
+            - value: '3'
+              newvalue: idle
+            - value: '4'
+              newvalue: printing
+            - value: '5'
+              newvalue: warmup

@@ -1,0 +1,1253 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7df96b18c230490a9a0a9e2307226338
+      name: Templates
+  templates:
+    - uuid: 74710f3c59cd4d1d8bc6da3a2c7a82ef
+      template: Template_NetPing
+      name: Template_NetPing
+      description: 'Template for NetPing/UniPing devices'
+      groups:
+        - name: Templates
+      discovery_rules:
+        - uuid: bd6fd89f8f8d4b099a6cd47a83d289f9
+          name: 'Analog Input Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#AI_MEMO}, .1.3.6.1.4.1.25728.8200.1.1.6]'
+          key: AnalogInputDiscovery
+          filter:
+            evaltype: FORMULA
+            formula: A
+            conditions:
+              - macro: '{#AI_MEMO}'
+                value: \S+
+                formulaid: A
+          description: 'Analog Input Discovery for NetPing/UniPing'
+          item_prototypes:
+            - uuid: 47027272fad147949a9c9116d6a845d5
+              name: 'Analog Input {#SNMPINDEX} Power ({#AI_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8200.1.1.7.{#SNMPINDEX}'
+              key: 'npInputAnalogPower[{#SNMPINDEX}]'
+              description: 'Controls power on Current Loop Adapter outputs +24V, +12V'
+              valuemap:
+                name: 'NetPing: Analog Input Power'
+              trigger_prototypes:
+                - uuid: ebc40a8597624c41bd7ed79533f9480a
+                  expression: 'last(/Template_NetPing/npInputAnalogPower[{#SNMPINDEX}])=0'
+                  name: '{HOST.NAME} - Analog Input {#SNMPINDEX} Power Off ({#AI_MEMO})'
+                  priority: WARNING
+                  description: 'Current Loop Adapter is Power Off'
+            - uuid: 800bcfe85680474a86a89c7f9ac1d2f1
+              name: 'Analog Input {#SNMPINDEX} Current ({#AI_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8200.1.1.3.{#SNMPINDEX}'
+              key: 'npOwInputAnalogCurrent[{#SNMPINDEX}]'
+              value_type: FLOAT
+              units: mA
+              description: 'Current via RS_P, RS_N contacts of Current Loop Adapter, mA'
+              preprocessing:
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.001'
+            - uuid: e24183b0fa334234ae73f120784b9b91
+              name: 'Analog Input {#SNMPINDEX} Resistance ({#AI_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8200.1.1.5.{#SNMPINDEX}'
+              key: 'npOwInputAnalogResistance[{#SNMPINDEX}]'
+              units: Ohm
+              description: 'Resistance of the Current Loop, Ohm'
+            - uuid: 8330385410a646f0b4b54f283128bbaf
+              name: 'Analog Input {#SNMPINDEX} Safe Range High ({#AI_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8200.1.1.12.{#SNMPINDEX}'
+              key: 'npOwInputAnalogSafeRangeHigh[{#SNMPINDEX}]'
+              delay: 23h
+              description: 'Top margin of Safe Range, mA or V or Ohm. If not specified, value is -32768'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '32768'
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: 'Not specified'
+            - uuid: d0ba93c5b9434a5e924bedc45d7f412c
+              name: 'Analog Input {#SNMPINDEX} Safe Range Low ({#AI_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8200.1.1.13.{#SNMPINDEX}'
+              key: 'npOwInputAnalogSafeRangeLow[{#SNMPINDEX}]'
+              delay: 23h
+              description: 'Bottom margin of Safe Range, mA or V or Ohm. If not specified, value is -32768'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '32768'
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: 'Not specified'
+            - uuid: 8d24bcb072a04eedb9f99011447fb11d
+              name: 'Analog Input {#SNMPINDEX} Status ({#AI_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8200.1.1.2.{#SNMPINDEX}'
+              key: 'npOwInputAnalogStatus[{#SNMPINDEX}]'
+              description: 'Status of Current Loop Signal, failure 1w = no reply from the adapter on 1wire bus, failureAnalog = signal is beyond it''s Working Range, belowSafe, safe, aboveSafe - status of the signal relative to the Safe Range margins'
+              valuemap:
+                name: 'NetPing: Analog Input Status'
+              trigger_prototypes:
+                - uuid: af47275ab6fa4e5faa450f06f5a2e7d5
+                  expression: 'last(/Template_NetPing/npOwInputAnalogStatus[{#SNMPINDEX}])=0'
+                  name: '{HOST.NAME} - Analog Input {#SNMPINDEX} ({#AI_MEMO}) Status: 1w fault'
+                  priority: WARNING
+                  description: 'No reply from the adapter on 1wire bus'
+                - uuid: 794d6acc324c4c929239ef44429475e5
+                  expression: 'last(/Template_NetPing/npOwInputAnalogStatus[{#SNMPINDEX}])=3'
+                  name: '{HOST.NAME} - Analog Input {#SNMPINDEX} ({#AI_MEMO}) Status: above safe range'
+                  priority: HIGH
+                  description: 'Analog input value above the safe range'
+                - uuid: b11ff58c65704582a36b7dc372fc280d
+                  expression: 'last(/Template_NetPing/npOwInputAnalogStatus[{#SNMPINDEX}])=1'
+                  name: '{HOST.NAME} - Analog Input {#SNMPINDEX} ({#AI_MEMO}) Status: below safe range'
+                  priority: HIGH
+                  description: 'Analog input value below the safe range'
+                - uuid: ccc5811578d14cbca25fe3c48741bea6
+                  expression: 'last(/Template_NetPing/npOwInputAnalogStatus[{#SNMPINDEX}])=5'
+                  name: '{HOST.NAME} - Analog Input {#SNMPINDEX} ({#AI_MEMO}) Status: signal is beyond it''s Working Range'
+                  priority: WARNING
+                  description: 'Analog signal is beyond it''s working range'
+            - uuid: 540f48c154574d83a8d0742f95bf12d0
+              name: 'Analog Input {#SNMPINDEX} Voltage ({#AI_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8200.1.1.4.{#SNMPINDEX}'
+              key: 'npOwInputAnalogVoltage[{#SNMPINDEX}]'
+              value_type: FLOAT
+              units: V
+              description: 'Voltage on RS_P contact of Current Loop Adapter Vs Ground, V'
+              preprocessing:
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.001'
+            - uuid: eeb228cfb99c4a1d8294c382dc25afcf
+              name: 'Analog Input {#SNMPINDEX} Work Range High ({#AI_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8200.1.1.11.{#SNMPINDEX}'
+              key: 'npOwInputAnalogWorkRangeHigh[{#SNMPINDEX}]'
+              delay: 23h
+              description: 'Top margin of Working Range, mA or V or Ohm. If monitored value is outside of Working Range, Analog Failure take place. If not specified, value is -32768'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '32768'
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: 'Not specified'
+            - uuid: 527c6e3618704e0ba699517d1521ccdf
+              name: 'Analog Input {#SNMPINDEX} Work Range Low ({#AI_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8200.1.1.14.{#SNMPINDEX}'
+              key: 'npOwInputAnalogWorkRangeLow[{#SNMPINDEX}]'
+              delay: 23h
+              description: 'Bottom margin of Working Range, mA or V or Ohm. If monitored value is outside of Working Range, Analog Failure take place. If not specified, value is -32768'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '32768'
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: 'Not specified'
+          graph_prototypes:
+            - uuid: f16a64a566c64ae18c12ea188b80f3ca
+              name: 'Analog Input {#SNMPINDEX} Current (mA) ({#AI_MEMO})'
+              graph_items:
+                - sortorder: '1'
+                  color: 1A7C11
+                  item:
+                    host: Template_NetPing
+                    key: 'npOwInputAnalogCurrent[{#SNMPINDEX}]'
+            - uuid: 4097998f1c10403b8e10efbd8998a7b3
+              name: 'Analog Input {#SNMPINDEX} Resistance (Ohm) ({#AI_MEMO})'
+              graph_items:
+                - sortorder: '1'
+                  color: 1A7C11
+                  item:
+                    host: Template_NetPing
+                    key: 'npOwInputAnalogResistance[{#SNMPINDEX}]'
+            - uuid: cccc24f6d7884b0f949a8246d85a4fb3
+              name: 'Analog Input {#SNMPINDEX} Status ({#AI_MEMO})'
+              graph_items:
+                - sortorder: '1'
+                  color: 1A7C11
+                  item:
+                    host: Template_NetPing
+                    key: 'npOwInputAnalogStatus[{#SNMPINDEX}]'
+            - uuid: b76c2fbc7bdf4a7fab14364135fcb30e
+              name: 'Analog Input {#SNMPINDEX} Voltage (V) ({#AI_MEMO})'
+              graph_items:
+                - sortorder: '1'
+                  color: 1A7C11
+                  item:
+                    host: Template_NetPing
+                    key: 'npOwInputAnalogVoltage[{#SNMPINDEX}]'
+        - uuid: fbf470b058ff46d5b18a140557b3015d
+          name: 'Current Loop Sensor Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#SNMPVALUE}, .1.3.6.1.4.1.25728.8300.1.1.1]'
+          key: CurrentLoopSensorDiscovery
+          description: 'Smoke Sensor (Current Loop Sensor) Discovery for NetPing/UniPing'
+          item_prototypes:
+            - uuid: 27068f187b7b4403b9e64533d5013786
+              name: 'Current Loop Sensor Amperage, mA'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8300.1.1.3.{#SNMPINDEX}'
+              key: 'npCurLoopI[{#SNMPINDEX}]'
+              value_type: FLOAT
+              units: mA
+              description: 'Smoke Sensor (Current Loop Sensor): Current in the Loop, mA'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '99999'
+            - uuid: abd35b5b78ea4a72969ddc5a2ca5c87e
+              name: 'Current Loop Sensor Power'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8300.1.1.7.{#SNMPINDEX}'
+              key: 'npCurLoopPower[{#SNMPINDEX}]'
+              description: 'Control of loop power 0=Off, 1=On, 2=reset by off/on power'
+              valuemap:
+                name: 'NetPing: Loop Power Status'
+            - uuid: 85a09c9285744a0cae6294b0e83380fe
+              name: 'Current Loop Sensor Resistance, Ohm'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8300.1.1.5.{#SNMPINDEX}'
+              key: 'npCurLoopR[{#SNMPINDEX}]'
+              value_type: FLOAT
+              units: Ohm
+              description: 'Smoke Sensor (Current Loop Sensor): Loop Resistance, Ohm'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '99999'
+            - uuid: 2365749e72a74e04a9b0064cc2df55c3
+              name: 'Current Loop Sensor Status'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8300.1.1.2.{#SNMPINDEX}'
+              key: 'npCurLoopStatus[{#SNMPINDEX}]'
+              description: 'Smoke Sensor (Current Loop Sensor): Status'
+              valuemap:
+                name: 'NetPing: Current Loop Sensor Status'
+              trigger_prototypes:
+                - uuid: 0cfc1d0a89dd44888f3c799f5af815be
+                  expression: 'last(/Template_NetPing/npCurLoopStatus[{#SNMPINDEX}])=1'
+                  name: '{HOST.NAME} - Current Loop Sensor Status: ALERT'
+                  priority: HIGH
+                  description: 'Smoke Sensor (Current Loop Sensor) in alert status'
+                - uuid: a918d172dd434f8a8cc2e79bbc7c331d
+                  expression: 'last(/Template_NetPing/npCurLoopStatus[{#SNMPINDEX}])=2'
+                  name: '{HOST.NAME} - Current Loop Sensor Status: ALERT (CUT)'
+                  priority: HIGH
+                  description: 'Smoke Sensor (Current Loop Sensor) is cut'
+                - uuid: a0abae60bb2745b69bebbf688235d820
+                  expression: 'last(/Template_NetPing/npCurLoopStatus[{#SNMPINDEX}])=3'
+                  name: '{HOST.NAME} - Current Loop Sensor Status: FAILED (SHORTED)'
+                  priority: HIGH
+                  description: 'Smoke Sensor (Current Loop Sensor) is short'
+                - uuid: 6acf6203eca84a3b8cfa7fe8cae0894e
+                  expression: 'last(/Template_NetPing/npCurLoopStatus[{#SNMPINDEX}])=4'
+                  name: '{HOST.NAME} - Current Loop Sensor Status: NOT POWERED'
+                  priority: WARNING
+                  description: 'Smoke Sensor (Current Loop Sensor) is not powered'
+            - uuid: 8d905f5353a74230b4c2a0e4eb7e404a
+              name: 'Current Loop Sensor Voltage, V'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8300.1.1.4.{#SNMPINDEX}'
+              key: 'npCurLoopV[{#SNMPINDEX}]'
+              value_type: FLOAT
+              units: V
+              description: 'Smoke Sensor (Current Loop Sensor): Voltage Drop on the Loop, V'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '99999'
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.001'
+          graph_prototypes:
+            - uuid: b56fd87ff57042bc8584c13917d8ba86
+              name: 'Current Loop Sensor'
+              graph_items:
+                - sortorder: '1'
+                  color: 1A7C11
+                  item:
+                    host: Template_NetPing
+                    key: 'npCurLoopStatus[{#SNMPINDEX}]'
+        - uuid: 85bbbe6c22d44b27a14f65880d74d926
+          name: 'External Relay Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#ER_MEMO}, .1.3.6.1.4.1.25728.5600.5.1.6]'
+          key: ExternalRelayDiscovery
+          filter:
+            evaltype: FORMULA
+            formula: A
+            conditions:
+              - macro: '{#ER_MEMO}'
+                value: \S+
+                formulaid: A
+          description: 'External Relay Discovery for NetPing/UniPing'
+          item_prototypes:
+            - uuid: ad3c4ff5368648d78ae5850cbbe5168f
+              name: 'External Relay {#SNMPINDEX} Mode ({#ER_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.5600.5.1.2.{#SNMPINDEX}'
+              key: 'npExtRelayMode[{#SNMPINDEX}]'
+              description: 'Control of relay: flip between on and off / switch off / switch on'
+              valuemap:
+                name: 'NetPing: External Relay Mode'
+            - uuid: d146a5d56401401ba8bfb88e10572404
+              name: 'External Relay {#SNMPINDEX} State ({#ER_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.5600.5.1.15.{#SNMPINDEX}'
+              key: 'npExtRelayState[{#SNMPINDEX}]'
+              description: 'Actual relay state at the moment, regardless of source of control.'
+              valuemap:
+                name: 'NetPing: External Relay State'
+              trigger_prototypes:
+                - uuid: 375a699c9e88436ebd9beca6fc009c64
+                  expression: 'last(/Template_NetPing/npExtRelayState[{#SNMPINDEX}])=0'
+                  name: '{HOST.NAME} - External Relay {#SNMPINDEX} ({#ER_MEMO}) Status: off'
+                  priority: WARNING
+                  description: 'External relay is off'
+                - uuid: 447780dce90948e894d18731e89d4a01
+                  expression: 'last(/Template_NetPing/npExtRelayState[{#SNMPINDEX}])=1'
+                  name: '{HOST.NAME} - External Relay {#SNMPINDEX} ({#ER_MEMO}) Status: on'
+                  priority: WARNING
+                  description: 'External relay is on'
+          graph_prototypes:
+            - uuid: 879546ee23d24c8c9bd36ddcfc283be8
+              name: 'External Relay {#SNMPINDEX} State ({#ER_MEMO})'
+              graph_items:
+                - sortorder: '1'
+                  color: 1A7C11
+                  item:
+                    host: Template_NetPing
+                    key: 'npExtRelayState[{#SNMPINDEX}]'
+        - uuid: 8d49d68b946d4292a4ec6a05b3ca5ce9
+          name: GSM
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#GSM_STATUS}, .1.3.6.1.4.1.25728.3800.1.1]'
+          key: GsmDiscovery
+          description: 'GSM Discovery'
+          item_prototypes:
+            - uuid: 19a36f4e56f9437bafb15eeda08eec86
+              name: 'GSM status'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.3800.1.1.{#SNMPINDEX}'
+              key: 'npGsmFailed[{#SNMPINDEX}]'
+              description: 'Firmware''s GSM module status'
+              valuemap:
+                name: 'NetPing: GSM Module Status'
+              trigger_prototypes:
+                - uuid: 84c8320c30bc424286e8f3a7a23c1223
+                  expression: 'last(/Template_NetPing/npGsmFailed[{#SNMPINDEX}])=1'
+                  name: '{HOST.NAME} - GSM failed'
+                  priority: WARNING
+                  description: 'GSM failed'
+                - uuid: 32513a388b3049af835a852798dfd740
+                  expression: 'last(/Template_NetPing/npGsmFailed[{#SNMPINDEX}])=2'
+                  name: '{HOST.NAME} - GSM Fatal error'
+                  priority: HIGH
+                  description: 'GSM Fatal error'
+            - uuid: c6f71a8f983e427a8afc534fe0ff50bf
+              name: 'GSM registration'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.3800.1.2.{#SNMPINDEX}'
+              key: 'npGsmRegistration[{#SNMPINDEX}]'
+              description: 'Status of modem registration in GSM network (AT+CREG? result)'
+              valuemap:
+                name: 'NetPing: GSM Registration'
+              trigger_prototypes:
+                - uuid: e7ad81397591405693323c3d03ebaa10
+                  expression: 'last(/Template_NetPing/npGsmRegistration[{#SNMPINDEX}])=0 or last(/Template_NetPing/npGsmRegistration[{#SNMPINDEX}])=3 or last(/Template_NetPing/npGsmRegistration[{#SNMPINDEX}])=4'
+                  name: '{HOST.NAME} - GSM registration problem'
+                  priority: HIGH
+                  description: 'GSM registration problem'
+            - uuid: f2431967700246f492637045416254ef
+              name: 'GSM Strength'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.3800.1.3.{#SNMPINDEX}'
+              key: 'npGsmStrength[{#SNMPINDEX}]'
+              description: 'GSM signal strength'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '31'
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: 'GSM Strength N/A'
+                - type: JAVASCRIPT
+                  parameters:
+                    - |
+                      if (value <= 31 && value > 0) {return Math.round(100 / 31 * value)}
+                      else {return 0}
+          graph_prototypes:
+            - uuid: 123c042098644f4cba87e56bf8333090
+              name: 'GSM Strength graph {#GSM_STATUS}'
+              graph_items:
+                - sortorder: '1'
+                  color: 1A7C11
+                  item:
+                    host: Template_NetPing
+                    key: 'npGsmStrength[{#SNMPINDEX}]'
+        - uuid: b3c2a749fe9e45d480a517d69d2c819c
+          name: 'Humidity Sensors (HS-type) Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#H_MEMO}, .1.3.6.1.4.1.25728.8400.1.1.6]'
+          key: HumiditySensorsHSDiscovery
+          filter:
+            evaltype: FORMULA
+            formula: A
+            conditions:
+              - macro: '{#H_MEMO}'
+                value: \S+
+                formulaid: A
+          description: 'Humidity Sensors (HS-type) Discovery for NetPing/UniPing'
+          item_prototypes:
+            - uuid: c84abc5e66204e76bdef267fe5fd57b7
+              name: 'Humidity Sensor {#SNMPINDEX} High ({#H_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8400.1.1.7.{#SNMPINDEX}'
+              key: 'npRelHumSafeRangeHigh[{#SNMPINDEX}]'
+              delay: 23h
+              units: '%'
+              description: 'Humidity Sensors: Top Margin of Humidity Safe Range, %'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '100'
+            - uuid: dee1b991f1994c37a065bff9325b66df
+              name: 'Humidity Sensor {#SNMPINDEX} Low ({#H_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8400.1.1.8.{#SNMPINDEX}'
+              key: 'npRelHumSafeRangeLow[{#SNMPINDEX}]'
+              delay: 23h
+              units: '%'
+              description: 'Humidity Sensors: Bottom Margin of Humidity Safe Range, %'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '100'
+            - uuid: 1afd62a2252744229b6296c9023b5e92
+              name: 'Humidity Sensor {#SNMPINDEX} Status ({#H_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8400.1.1.3.{#SNMPINDEX}'
+              key: 'npRelHumStatus[{#SNMPINDEX}]'
+              description: 'Humidity Sensors: Status of Relative Humidity'
+              valuemap:
+                name: 'NetPing: Humidity Sensor Status'
+              trigger_prototypes:
+                - uuid: f75487f3263544ffabc82c8e86d8677e
+                  expression: 'last(/Template_NetPing/npRelHumStatus[{#SNMPINDEX}])=3'
+                  name: '{HOST.NAME} - Humidity Sensor {#SNMPINDEX} ({#H_MEMO}) Status of RH: ABOVE SAFE RANGE'
+                  priority: HIGH
+                  description: 'Relative humidity above the safe range'
+                - uuid: c96d4b4ce15241708697be243ae2c48f
+                  expression: 'last(/Template_NetPing/npRelHumStatus[{#SNMPINDEX}])=1'
+                  name: '{HOST.NAME} - Humidity Sensor {#SNMPINDEX} ({#H_MEMO}) Status of RH: BELOW SAFE RANGE'
+                  priority: HIGH
+                  description: 'Relative humidity below the safe range'
+                - uuid: d123f89d1cd94ebd97f520e6b8ba8cb3
+                  expression: 'last(/Template_NetPing/npRelHumStatus[{#SNMPINDEX}])=0'
+                  name: '{HOST.NAME} - Humidity Sensor {#SNMPINDEX} ({#H_MEMO}) Status of RH: SENSOR FAULT'
+                  priority: WARNING
+                  description: 'Humidity sensor is fault'
+            - uuid: 753dc099140a4f598550c6f851da9ee3
+              name: 'Humidity Sensor {#SNMPINDEX} Temp High ({#H_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8400.1.1.9.{#SNMPINDEX}'
+              key: 'npRelHumTempSafeRangeHigh[{#SNMPINDEX}]'
+              delay: 23h
+              units: °C
+              description: 'Top Margin of Temperature Safe Range, °C'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '-55'
+                    - '150'
+            - uuid: 8bd045fa005d4b0aa80f442b94071abc
+              name: 'Humidity Sensor {#SNMPINDEX} Temp Low ({#H_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8400.1.1.10.{#SNMPINDEX}'
+              key: 'npRelHumTempSafeRangeLow[{#SNMPINDEX}]'
+              delay: 23h
+              value_type: FLOAT
+              units: °C
+              description: 'Humidity Sensors: Bottom Margin of Temperature Safe Range, °C'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '-55'
+                    - '150'
+            - uuid: 098625ba52e7450d80ec6e7afa9fe8bd
+              name: 'Humidity Sensor {#SNMPINDEX} Temp Status ({#H_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8400.1.1.5.{#SNMPINDEX}'
+              key: 'npRelHumTempStatus[{#SNMPINDEX}]'
+              description: 'Humidity Sensors: Status of Temperature'
+              valuemap:
+                name: 'NetPing: Humidity Sensor Status'
+              trigger_prototypes:
+                - uuid: 9e394a70f4a642518088e27a067254f4
+                  expression: 'last(/Template_NetPing/npRelHumTempStatus[{#SNMPINDEX}])=3'
+                  name: '{HOST.NAME} - Humidity Sensor {#SNMPINDEX} ({#H_MEMO}) Status of Temp: ABOVE SAFE RANGE'
+                  priority: HIGH
+                  description: 'Temperature above the safe range'
+                - uuid: 9333fa3241c94ab9985cea69b9b90911
+                  expression: 'last(/Template_NetPing/npRelHumTempStatus[{#SNMPINDEX}])=1'
+                  name: '{HOST.NAME} - Humidity Sensor {#SNMPINDEX} ({#H_MEMO}) Status of Temp: BELOW SAFE RANGE'
+                  priority: HIGH
+                  description: 'Temperature below the safe range'
+                - uuid: b6132545bc09426084445063836a60cf
+                  expression: 'last(/Template_NetPing/npRelHumTempStatus[{#SNMPINDEX}])=0'
+                  name: '{HOST.NAME} - Humidity Sensor {#SNMPINDEX} ({#H_MEMO}) Status of Temp: SENSOR FAULT'
+                  priority: WARNING
+                  description: 'Temperature sensor is fault'
+            - uuid: a94ceef33920490a9bf972b6f851e6c9
+              name: 'Humidity Sensor {#SNMPINDEX} Temperature ({#H_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8400.1.1.4.{#SNMPINDEX}'
+              key: 'npRelHumTempValue[{#SNMPINDEX}]'
+              value_type: FLOAT
+              units: °C
+              description: 'Humidity Sensors: Temperature, °C'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '-60'
+                    - '200'
+            - uuid: 5050ee6a21ab44559cd3f0dfa31a3f70
+              name: 'Humidity Sensor {#SNMPINDEX} Value ({#H_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8400.1.1.2.{#SNMPINDEX}'
+              key: 'npRelHumValue[{#SNMPINDEX}]'
+              units: '%'
+              description: 'Humidity Sensors: Relative humidity, %'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '100'
+          graph_prototypes:
+            - uuid: 18be57ea267044e18f35ba27dc6ea170
+              name: 'Humidity Sensor {#SNMPINDEX} (%) ({#H_MEMO})'
+              graph_items:
+                - sortorder: '1'
+                  drawtype: DASHED_LINE
+                  color: FF0000
+                  item:
+                    host: Template_NetPing
+                    key: 'npRelHumSafeRangeHigh[{#SNMPINDEX}]'
+                - sortorder: '2'
+                  drawtype: DASHED_LINE
+                  color: 0040FF
+                  item:
+                    host: Template_NetPing
+                    key: 'npRelHumSafeRangeLow[{#SNMPINDEX}]'
+                - sortorder: '3'
+                  color: FF8000
+                  item:
+                    host: Template_NetPing
+                    key: 'npRelHumValue[{#SNMPINDEX}]'
+            - uuid: 184f3faa7fdd459cb5948052546a4450
+              name: 'Humidity Sensor {#SNMPINDEX} (°C) ({#H_MEMO})'
+              graph_items:
+                - sortorder: '1'
+                  drawtype: DASHED_LINE
+                  color: FF0000
+                  item:
+                    host: Template_NetPing
+                    key: 'npRelHumTempSafeRangeHigh[{#SNMPINDEX}]'
+                - sortorder: '2'
+                  drawtype: DASHED_LINE
+                  color: 0040FF
+                  item:
+                    host: Template_NetPing
+                    key: 'npRelHumTempSafeRangeLow[{#SNMPINDEX}]'
+                - sortorder: '3'
+                  color: FFBF00
+                  item:
+                    host: Template_NetPing
+                    key: 'npRelHumTempValue[{#SNMPINDEX}]'
+        - uuid: c4d466ce930c48c79a73bc9061f898a9
+          name: 'Humidity Sensors (I2C type) Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#HI2C_STATUS}, .1.3.6.1.4.1.25728.8400.2.3]'
+          key: HumiditySensorsI2CDiscovery
+          filter:
+            evaltype: FORMULA
+            formula: A
+            conditions:
+              - macro: '{#HI2C_STATUS}'
+                value: \S+
+                formulaid: A
+          description: 'Humidity Sensors (I2C type) Discovery for NetPing/UniPing'
+          item_prototypes:
+            - uuid: d817b56d24fc4756b3f800aed5d07eab
+              name: 'Humidity Sensor Safe Range High'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8400.2.7.{#SNMPINDEX}'
+              key: 'npRelHumSafeRangeHigh_[{#SNMPINDEX}]'
+              units: '%'
+              description: 'Humidity Sensors: Top Margin of Humidity Safe Range, %'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '100'
+            - uuid: ba593f70d7c34e4da7839720cc1774b9
+              name: 'Humidity Sensor Safe Range Low'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8400.2.8.{#SNMPINDEX}'
+              key: 'npRelHumSafeRangeLow_[{#SNMPINDEX}]'
+              units: '%'
+              description: 'Humidity Sensors: Bottom Margin of Humidity Safe Range, %'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '100'
+            - uuid: dcf52fb5ad8648bca88dae8a94648d70
+              name: 'Humidity Sensor Status'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8400.2.5.{#SNMPINDEX}'
+              key: 'npRelHumSensorStatusH[{#SNMPINDEX}]'
+              description: 'Humidity Sensors: Status of Relative Humidity'
+              valuemap:
+                name: 'NetPing: Humidity Sensor Status'
+              trigger_prototypes:
+                - uuid: fa171a6baead4498b5ceffd92e5d145b
+                  expression: 'last(/Template_NetPing/npRelHumSensorStatusH[{#SNMPINDEX}])=3'
+                  name: '{HOST.NAME} - Humidity Sensor Status of RH: ABOVE SAFE RANGE'
+                  priority: HIGH
+                  description: 'Relative humidity above the safe range'
+                - uuid: df5c822875b64a8197d43667aa17f08b
+                  expression: 'last(/Template_NetPing/npRelHumSensorStatusH[{#SNMPINDEX}])=1'
+                  name: '{HOST.NAME} - Humidity Sensor Status of RH: BELOW SAFE RANGE'
+                  priority: HIGH
+                  description: 'Relative humidity below the safe range'
+                - uuid: fb7d079ace6444cea8212771110abe03
+                  expression: 'last(/Template_NetPing/npRelHumSensorStatusH[{#SNMPINDEX}])=0'
+                  name: '{HOST.NAME} - Humidity Sensor Status of RH: SENSOR FAULT'
+                  priority: WARNING
+                  description: 'Humidity sensor is fault'
+            - uuid: bf5ce168df1141cdba73765d53022c53
+              name: 'Humidity Sensor Value'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8400.2.2.{#SNMPINDEX}'
+              key: 'npRelHumSensorValueH[{#SNMPINDEX}]'
+              units: '%'
+              description: 'Humidity Sensors: Relative humidity, %'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '100'
+            - uuid: 0114d5b659e84b49a28e8bdc867f6aef
+              name: 'Humidity Sensor Temperature'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8400.2.9.{#SNMPINDEX}'
+              key: 'npRelHumSensorValueT100[{#SNMPINDEX}]'
+              value_type: FLOAT
+              units: °C
+              description: 'Humidity Sensors: Temperature, °C'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '-6000'
+                    - '20000'
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.01'
+          graph_prototypes:
+            - uuid: 9677872b276d41b480143119fe87dae5
+              name: 'Humidity Sensor {#SNMPINDEX} Temperature (°C)'
+              graph_items:
+                - sortorder: '1'
+                  color: FFBF00
+                  item:
+                    host: Template_NetPing
+                    key: 'npRelHumSensorValueT100[{#SNMPINDEX}]'
+            - uuid: 1244a7e02af14f04bb92b04191390440
+              name: 'Humidity Sensor {#SNMPINDEX} Value(%)'
+              graph_items:
+                - sortorder: '1'
+                  drawtype: DASHED_LINE
+                  color: FF0000
+                  item:
+                    host: Template_NetPing
+                    key: 'npRelHumSafeRangeHigh_[{#SNMPINDEX}]'
+                - sortorder: '2'
+                  drawtype: DASHED_LINE
+                  color: 0040FF
+                  item:
+                    host: Template_NetPing
+                    key: 'npRelHumSafeRangeLow_[{#SNMPINDEX}]'
+                - sortorder: '3'
+                  color: FF8000
+                  item:
+                    host: Template_NetPing
+                    key: 'npRelHumSensorValueH[{#SNMPINDEX}]'
+        - uuid: bef12d42055e4b139471a42616e01f30
+          name: 'IO Sensors Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#IO_MEMO}, .1.3.6.1.4.1.25728.8900.1.1.6]'
+          key: IOSensorsDiscovery
+          filter:
+            evaltype: FORMULA
+            formula: A
+            conditions:
+              - macro: '{#IO_MEMO}'
+                value: \S+
+                formulaid: A
+          description: 'IO Sensors Discovery for NetPing/UniPing'
+          item_prototypes:
+            - uuid: 296bda953df5462aadceb6e4e2283068
+              name: 'IO Sensor {#SNMPINDEX} Input Level ({#IO_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8900.1.1.2.{#SNMPINDEX}'
+              key: 'npIoLevelIn[{#SNMPINDEX}]'
+              description: 'Input level, 0 or 1'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '1'
+              trigger_prototypes:
+                - uuid: f5e3fe5ddb1344f5832dcfc71f34a19e
+                  expression: 'last(/Template_NetPing/npIoLevelIn[{#SNMPINDEX}])=0'
+                  name: '{HOST.NAME} - IO Line {#SNMPINDEX} ({#IO_MEMO}) Status: Log. 0'
+                  priority: WARNING
+                  description: 'Input level is log. 0'
+                - uuid: 1202f34073594051bfb764098380faf5
+                  expression: 'last(/Template_NetPing/npIoLevelIn[{#SNMPINDEX}])=1'
+                  name: '{HOST.NAME} - IO Line {#SNMPINDEX} ({#IO_MEMO}) Status: Log. 1'
+                  priority: WARNING
+                  description: 'Input level is log. 1'
+            - uuid: 48c59c73ed4148ca92fd2f5a4ea27dcf
+              name: 'IO Sensor {#SNMPINDEX} Pulse Counter ({#IO_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8900.1.1.9.{#SNMPINDEX}'
+              key: 'npIoPulseCounter[{#SNMPINDEX}]'
+              description: 'Pulse Counter on IO input line (counts positive fronts)'
+          graph_prototypes:
+            - uuid: ccec08a942384af48022d0f57675fb44
+              name: 'IO {#SNMPINDEX} ({#IO_MEMO})'
+              graph_items:
+                - sortorder: '1'
+                  color: 1A7C11
+                  item:
+                    host: Template_NetPing
+                    key: 'npIoLevelIn[{#SNMPINDEX}]'
+        - uuid: 68bcab73b5774ce4a4d9c9f7e679c7a2
+          name: 'Relay Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#R_MEMO}, .1.3.6.1.4.1.25728.5500.5.1.6]'
+          key: RelayDiscovery
+          filter:
+            evaltype: FORMULA
+            formula: A
+            conditions:
+              - macro: '{#R_MEMO}'
+                value: \S+
+                formulaid: A
+          description: 'Relay Discovery for NetPing/UniPing'
+          item_prototypes:
+            - uuid: c493fc7fae0046539fc5997918c46db5
+              name: 'Relay {#SNMPINDEX} Mode ({#R_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.5500.5.1.2.{#SNMPINDEX}'
+              key: 'npRelayMode[{#SNMPINDEX}]'
+              description: 'Control of relay: flip between on and off/switch off/switch on'
+              valuemap:
+                name: 'NetPing: Relay Mode'
+            - uuid: 1a8e5caf612343d7bd2046ec3a721ad1
+              name: 'Relay {#SNMPINDEX} State ({#R_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.5500.5.1.15.{#SNMPINDEX}'
+              key: 'npRelayState[{#SNMPINDEX}]'
+              description: 'Actual relay state at the moment, regardless of source of control'
+              valuemap:
+                name: 'NetPing: Relay State'
+              trigger_prototypes:
+                - uuid: 45c14d03cdf1445999d9c08468811b70
+                  expression: 'last(/Template_NetPing/npRelayState[{#SNMPINDEX}])=0'
+                  name: '{HOST.NAME} - Relay {#SNMPINDEX} ({#R_MEMO}) Status: off'
+                  priority: WARNING
+                  description: 'Relay is off.'
+                - uuid: 44b4da84981841369de5782f3d6f9d3d
+                  expression: 'last(/Template_NetPing/npRelayState[{#SNMPINDEX}])=1'
+                  name: '{HOST.NAME} - Relay {#SNMPINDEX} ({#R_MEMO}) Status: on'
+                  priority: WARNING
+                  description: 'Relay is on.'
+          graph_prototypes:
+            - uuid: 4403e70bc719417aac9c2e8c3371b442
+              name: 'Relay {#SNMPINDEX} State ({#R_MEMO})'
+              graph_items:
+                - sortorder: '1'
+                  color: 1A7C11
+                  item:
+                    host: Template_NetPing
+                    key: 'npRelayState[{#SNMPINDEX}]'
+        - uuid: fc4fe4d9aa7b44a799d66487842a88f2
+          name: 'Temperature Sensors Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#T_MEMO}, .1.3.6.1.4.1.25728.8800.1.1.6]'
+          key: TemperatureSensorsDiscovery
+          filter:
+            evaltype: FORMULA
+            formula: A
+            conditions:
+              - macro: '{#T_MEMO}'
+                value: \S+
+                formulaid: A
+          description: 'Temperature Sensors Discovery for NetPing/UniPing'
+          item_prototypes:
+            - uuid: 8f5c94f6ec1743e0be055f2aa1707181
+              name: 'Temperature Sensor {#SNMPINDEX} High ({#T_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8800.1.1.5.{#SNMPINDEX}'
+              key: 'npThermoHigh[{#SNMPINDEX}]'
+              delay: 23h
+              units: °C
+              description: 'Top Margin of Safe range, °C'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '-60'
+                    - '280'
+            - uuid: 551b43ae04bd40e3a1eb11b896844097
+              name: 'Temperature Sensor {#SNMPINDEX} Low ({#T_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8800.1.1.4.{#SNMPINDEX}'
+              key: 'npThermoLow[{#SNMPINDEX}]'
+              delay: 23h
+              value_type: FLOAT
+              units: °C
+              description: 'Bottom Margin of Safe range, °C'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '-60'
+                    - '280'
+            - uuid: 9b7c4d1367894cb8b586ce490e24c6cc
+              name: 'Temperature Sensor {#SNMPINDEX} Status ({#T_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8800.1.1.3.{#SNMPINDEX}'
+              key: 'npThermoStatus[{#SNMPINDEX}]'
+              description: 'Temperature sensor status'
+              valuemap:
+                name: 'NetPing: Temperature Sensor Status'
+              trigger_prototypes:
+                - uuid: 811ffa1a83404c839fec873f0c079389
+                  expression: 'last(/Template_NetPing/npThermoStatus[{#SNMPINDEX}])=3'
+                  name: '{HOST.NAME} - Temperature Sensor {#SNMPINDEX} ({#T_MEMO}) Status: ABOVE SAFE RANGE'
+                  priority: HIGH
+                  description: 'Temperature above the safe range'
+                - uuid: a1a725de459f484898f36b1337595d32
+                  expression: 'last(/Template_NetPing/npThermoStatus[{#SNMPINDEX}])=1'
+                  name: '{HOST.NAME} - Temperature Sensor {#SNMPINDEX} ({#T_MEMO}) Status: BELOW SAFE RANGE'
+                  priority: HIGH
+                  description: 'Temperature below the safe range'
+                - uuid: 8b462b64b9694384b6c9f50d73112bcd
+                  expression: 'last(/Template_NetPing/npThermoStatus[{#SNMPINDEX}])=0'
+                  name: '{HOST.NAME} - Temperature Sensor {#SNMPINDEX} ({#T_MEMO}) Status: SENSOR FAULT'
+                  priority: WARNING
+                  description: 'Temperature sensor is fault'
+            - uuid: 4844e993e29546319a86f74b2cb9261e
+              name: 'Temperature Sensor {#SNMPINDEX} Value ({#T_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.8800.1.1.2.{#SNMPINDEX}'
+              key: 'npThermoValue[{#SNMPINDEX}]'
+              value_type: FLOAT
+              units: °C
+              description: 'Current Temperature, °C'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '-60'
+                    - '280'
+          graph_prototypes:
+            - uuid: 09c590a71e7d4649bc1e08908d0c9617
+              name: 'Temperature Sensor {#SNMPINDEX}: {#T_MEMO}'
+              graph_items:
+                - sortorder: '1'
+                  drawtype: DASHED_LINE
+                  color: FF0000
+                  item:
+                    host: Template_NetPing
+                    key: 'npThermoHigh[{#SNMPINDEX}]'
+                - sortorder: '2'
+                  drawtype: DASHED_LINE
+                  color: 4000FF
+                  item:
+                    host: Template_NetPing
+                    key: 'npThermoLow[{#SNMPINDEX}]'
+                - sortorder: '3'
+                  color: FFBF00
+                  item:
+                    host: Template_NetPing
+                    key: 'npThermoValue[{#SNMPINDEX}]'
+        - uuid: 75f0fd1573bd4f7891f68950d363404d
+          name: 'Voltage Sensor Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#V_MEMO}, .1.3.6.1.4.1.25728.9000.1.1.6]'
+          key: VoltageSensorDiscovery
+          filter:
+            evaltype: FORMULA
+            formula: A
+            conditions:
+              - macro: '{#V_MEMO}'
+                value: \S+
+                formulaid: A
+          description: 'Voltage Sensors Discovery for UniPing server solution v4/SMS'
+          item_prototypes:
+            - uuid: 28f97ac4ce484ea293f37e0df854b812
+              name: 'Voltage Sensor {#SNMPINDEX} Frequency status ({#V_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.9000.1.1.5.{#SNMPINDEX}'
+              key: 'npVoltageFreqStatus[{#SNMPINDEX}]'
+              description: 'Status of frequency'
+              valuemap:
+                name: 'NetPing: Voltage Sensor Frequency Status'
+              trigger_prototypes:
+                - uuid: 5b6c5ad397204696a0af5d40d1b5f55f
+                  expression: 'last(/Template_NetPing/npVoltageFreqStatus[{#SNMPINDEX}])=2'
+                  name: '{HOST.NAME} - Voltage Sensor {#SNMPINDEX} ({#V_MEMO}) Frequency status: bad'
+                  priority: HIGH
+                  description: 'Status of frequency is bad'
+                - uuid: e06433202f644195bd7b948dfbea2f8a
+                  expression: 'last(/Template_NetPing/npVoltageFreqStatus[{#SNMPINDEX}])=3'
+                  name: '{HOST.NAME} - Voltage Sensor {#SNMPINDEX} ({#V_MEMO}) Frequency status: warn'
+                  priority: WARNING
+                  description: 'Status of frequency is warn'
+            - uuid: 17509d2a8cec40f7acfa800a79f53a1b
+              name: 'Voltage Sensor {#SNMPINDEX} Frequency ({#V_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.9000.1.1.4.{#SNMPINDEX}'
+              key: 'npVoltageFreq[{#SNMPINDEX}]'
+              value_type: FLOAT
+              units: Hz
+              description: 'Frequency value'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '10000'
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.01'
+            - uuid: 867c16d101c7445381fbf87eb7dd0aef
+              name: 'Voltage Sensor {#SNMPINDEX} Peak status ({#V_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.9000.1.1.31.{#SNMPINDEX}'
+              key: 'npVoltagePeakStatus[{#SNMPINDEX}]'
+              description: 'Status of peak voltage'
+              trigger_prototypes:
+                - uuid: dad4243a33064ea7be5faf1f8abb9667
+                  expression: 'last(/Template_NetPing/npVoltagePeakStatus[{#SNMPINDEX}])=2'
+                  name: '{HOST.NAME} - Voltage Sensor {#SNMPINDEX} ({#V_MEMO}) Peak status: dangerous'
+                  priority: WARNING
+                  description: 'Peak voltage is dangerous'
+            - uuid: 6554c28b171046148075c306ce786878
+              name: 'Voltage Sensor {#SNMPINDEX} Peak voltage ({#V_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.9000.1.1.30.{#SNMPINDEX}'
+              key: 'npVoltagePeak[{#SNMPINDEX}]'
+              value_type: FLOAT
+              units: V
+              description: 'Peak voltage, V'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '1000'
+            - uuid: 27f2d4913fb74a5b8155516574bb94da
+              name: 'Voltage Sensor {#SNMPINDEX} RMS ({#V_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.9000.1.1.2.{#SNMPINDEX}'
+              key: 'npVoltageRMS[{#SNMPINDEX}]'
+              value_type: FLOAT
+              units: V
+              description: 'Root mean square voltage value, V'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '1000'
+            - uuid: 18e02b8cc64240a9b4c30a47ce62d3c2
+              name: 'Voltage Sensor {#SNMPINDEX} Sags counter ({#V_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.9000.1.1.10.{#SNMPINDEX}'
+              key: 'npVoltageSagCounter[{#SNMPINDEX}]'
+              description: 'Counter of voltage sags'
+            - uuid: c9d2e17beb944013ab69719080bcad3f
+              name: 'Voltage Sensor {#SNMPINDEX} Sags status ({#V_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.9000.1.1.11.{#SNMPINDEX}'
+              key: 'npVoltageSagStatus[{#SNMPINDEX}]'
+              description: 'Status of voltage sags'
+              valuemap:
+                name: 'NetPing: Voltage Sensor Sag Status'
+            - uuid: 204e74ea8a3046ae8480bdbd27bed784
+              name: 'Voltage Sensor {#SNMPINDEX} Nominal voltage ({#V_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.9000.1.1.20.{#SNMPINDEX}'
+              key: 'npVoltageStandard[{#SNMPINDEX}]'
+              delay: 23h
+              units: V
+              description: 'Nominal voltage, V'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '100'
+                    - '240'
+            - uuid: e9bd35a4df674c06a9211d4eeb7f337c
+              name: 'Voltage Sensor {#SNMPINDEX} RMS Status ({#V_MEMO})'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25728.9000.1.1.3.{#SNMPINDEX}'
+              key: 'npVoltageStatus[{#SNMPINDEX}]'
+              description: 'Root mean square voltage value status'
+              valuemap:
+                name: 'NetPing: Voltage Sensor RMS Status'
+              trigger_prototypes:
+                - uuid: 676ec1bba97e487797abffaabac0bfb8
+                  expression: 'last(/Template_NetPing/npVoltageStatus[{#SNMPINDEX}])=1'
+                  name: '{HOST.NAME} - Voltage Sensor {#SNMPINDEX} ({#V_MEMO}) status: no voltage'
+                  priority: HIGH
+                  description: 'No voltage'
+                - uuid: c6f74fc8a34542f782e5ba46856b21f8
+                  expression: 'last(/Template_NetPing/npVoltageStatus[{#SNMPINDEX}])=0'
+                  name: '{HOST.NAME} - Voltage Sensor {#SNMPINDEX} ({#V_MEMO}) Status: sensor failed'
+                  priority: WARNING
+                  description: 'Voltage Sensor is fail'
+                - uuid: 8b35706fded24706a528bf3900e62307
+                  expression: 'last(/Template_NetPing/npVoltageStatus[{#SNMPINDEX}])=2'
+                  name: '{HOST.NAME} - Voltage Sensor {#SNMPINDEX} ({#V_MEMO}) Voltage status: bad'
+                  priority: HIGH
+                  description: 'Voltage status is bad'
+                - uuid: 15e638c7323a48c2836c3f6459ee0ddb
+                  expression: 'last(/Template_NetPing/npVoltageStatus[{#SNMPINDEX}])=3'
+                  name: '{HOST.NAME} - Voltage Sensor {#SNMPINDEX} ({#V_MEMO}) Voltage status: warn'
+                  priority: WARNING
+                  description: 'Voltage status is warn'
+          graph_prototypes:
+            - uuid: f6e48a7b615941e2af2001b8d72b3a0c
+              name: 'Voltage Sensor {#SNMPINDEX} Frequency ({#V_MEMO})'
+              graph_items:
+                - sortorder: '1'
+                  color: 1A7C11
+                  item:
+                    host: Template_NetPing
+                    key: 'npVoltageFreq[{#SNMPINDEX}]'
+            - uuid: 6906b48925fc46229da29ce0cd1536ef
+              name: 'Voltage Sensor {#SNMPINDEX} RMS ({#V_MEMO})'
+              graph_items:
+                - sortorder: '1'
+                  color: 1A7C11
+                  item:
+                    host: Template_NetPing
+                    key: 'npVoltageRMS[{#SNMPINDEX}]'
+                - sortorder: '2'
+                  drawtype: DASHED_LINE
+                  color: 94b291
+                  item:
+                    host: Template_NetPing
+                    key: 'npVoltageStandard[{#SNMPINDEX}]'
+      tags:
+        - tag: class
+          value: sensors
+        - tag: target
+          value: netping
+      valuemaps:
+        - uuid: f91870e229534508b4e9a0eeadfa2e52
+          name: 'NetPing: Analog Input Power'
+          mappings:
+            - value: '0'
+              newvalue: 'off'
+            - value: '1'
+              newvalue: 'on'
+        - uuid: 7f7ed880257a4851a41fa9a709b7e59e
+          name: 'NetPing: Analog Input Status'
+          mappings:
+            - value: '0'
+              newvalue: '1w fault'
+            - value: '1'
+              newvalue: 'below safe range'
+            - value: '2'
+              newvalue: ok
+            - value: '3'
+              newvalue: 'above safe range'
+            - value: '5'
+              newvalue: 'signal is beyond it''s Working Range'
+        - uuid: 7349931933544a92806dad89d0771561
+          name: 'NetPing: Current Loop Sensor Status'
+          mappings:
+            - value: '0'
+              newvalue: ok
+            - value: '1'
+              newvalue: alert
+            - value: '2'
+              newvalue: 'failed (cut)'
+            - value: '3'
+              newvalue: 'failed (shorted)'
+            - value: '4'
+              newvalue: 'not powered'
+        - uuid: f0a62bdf17ba45439cfdf45b297ba8b6
+          name: 'NetPing: External Relay Mode'
+          mappings:
+            - value: '-1'
+              newvalue: flip
+            - value: '0'
+              newvalue: 'off'
+            - value: '1'
+              newvalue: 'on'
+            - value: '2'
+              newvalue: watchdog
+            - value: '3'
+              newvalue: schedule
+            - value: '4'
+              newvalue: schedule+watchdog
+            - value: '5'
+              newvalue: logic
+        - uuid: 4590c584142746b49306fee83c6e5031
+          name: 'NetPing: External Relay State'
+          mappings:
+            - value: '0'
+              newvalue: 'off'
+            - value: '1'
+              newvalue: 'on'
+        - uuid: 70574e87bd90436fab27846eb3160191
+          name: 'NetPing: GSM Module Status'
+          mappings:
+            - value: '0'
+              newvalue: ok
+            - value: '1'
+              newvalue: failed
+            - value: '2'
+              newvalue: 'fatal error'
+        - uuid: 8132586737084afb8665d6540ef01b02
+          name: 'NetPing: GSM Registration'
+          mappings:
+            - value: '0'
+              newvalue: impossible
+            - value: '1'
+              newvalue: 'home network'
+            - value: '2'
+              newvalue: searching
+            - value: '3'
+              newvalue: denied
+            - value: '4'
+              newvalue: unknown
+            - value: '5'
+              newvalue: roaming
+            - value: '255'
+              newvalue: 'info update'
+        - uuid: 57b1128acfe849328f17c0f82ed62b1a
+          name: 'NetPing: Humidity Sensor Status'
+          mappings:
+            - value: '0'
+              newvalue: 'sensor fault'
+            - value: '1'
+              newvalue: 'below safe range'
+            - value: '2'
+              newvalue: ok
+            - value: '3'
+              newvalue: 'above safe range'
+        - uuid: 21fd6ce0910f4eb28eadfe6fb49d1d0b
+          name: 'NetPing: Loop Power Status'
+          mappings:
+            - value: '0'
+              newvalue: 'off'
+            - value: '1'
+              newvalue: 'on'
+            - value: '2'
+              newvalue: 'reset by off/on power'
+        - uuid: bcec7b6506004541a06d51ca25dbdb54
+          name: 'NetPing: Relay Mode'
+          mappings:
+            - value: '-1'
+              newvalue: flip
+            - value: '0'
+              newvalue: 'off'
+            - value: '1'
+              newvalue: 'on'
+            - value: '2'
+              newvalue: watchdog
+            - value: '3'
+              newvalue: schedule
+            - value: '4'
+              newvalue: schedule+watchdog
+            - value: '5'
+              newvalue: logic
+        - uuid: 2a84701a37ad4f0881858ff4204bf000
+          name: 'NetPing: Relay State'
+          mappings:
+            - value: '0'
+              newvalue: 'off'
+            - value: '1'
+              newvalue: 'on'
+        - uuid: 8884132360a4454990f4da755854b944
+          name: 'NetPing: Temperature Sensor Status'
+          mappings:
+            - value: '0'
+              newvalue: 'sensor fault'
+            - value: '1'
+              newvalue: 'below safe range'
+            - value: '2'
+              newvalue: ok
+            - value: '3'
+              newvalue: 'above safe range'
+        - uuid: b5fcd5656e354ff0a5a353187f530e55
+          name: 'NetPing: Voltage Sensor Frequency Status'
+          mappings:
+            - value: '0'
+              newvalue: 'sensor failed'
+            - value: '1'
+              newvalue: 'no voltage'
+            - value: '2'
+              newvalue: bad
+            - value: '3'
+              newvalue: warn
+            - value: '4'
+              newvalue: good
+        - uuid: 57b3ab188122430fa5eeec81c89570c4
+          name: 'NetPing: Voltage Sensor RMS Status'
+          mappings:
+            - value: '0'
+              newvalue: 'sensor failed'
+            - value: '1'
+              newvalue: 'no voltage'
+            - value: '2'
+              newvalue: bad
+            - value: '3'
+              newvalue: warn
+            - value: '4'
+              newvalue: good
+        - uuid: 2d7d1477e7f74dd7aa6904250ee9de32
+          name: 'NetPing: Voltage Sensor Sag Status'
+          mappings:
+            - value: '0'
+              newvalue: sensorFailed
+            - value: '1'
+              newvalue: noVoltage
+            - value: '2'
+              newvalue: high
+            - value: '3'
+              newvalue: medium
+            - value: '4'
+              newvalue: small
+            - value: '5'
+              newvalue: noSags
