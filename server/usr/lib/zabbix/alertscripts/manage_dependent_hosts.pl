@@ -1,88 +1,18 @@
 #!/usr/bin/env perl
 use strict;
 use warnings;
-use HTTP::Tiny;
-use JSON;
-use Sys::Syslog qw(:standard :macros);
+use FindBin qw($RealBin);
+use lib "$RealBin/lib";
+use AlertScripts::Common;
 
-# ================= SETTINGS =================
-my $ZABBIX_URL = "https://zabbix.example.com/api_jsonrpc.php";
+# All settings live in the shared config: /etc/zabbix/alertscripts.conf
+as_init('manage_dependent_hosts');
 
-# Zabbix API token
-my $API_TOKEN = "TOKEN";
+my $PARENT_TAG      = as_conf('DEP_PARENT_TAG');
+my $PARENT_DOWN_TAG = as_conf('DEP_PARENT_DOWN_TAG');
 
-# Path to the item management script.
-my $ITEMS_SCRIPT_PATH = "/usr/lib/zabbix/alertscripts/manage_dependent_items.pl";
-
-# =============================================
-
-# Initialize syslog (using local0 facility, you can change it to 'user' or another if needed)
-openlog('manage_dependent_hosts', 'ndelay,pid', 'local0');
-
-# Logging helper functions
-sub log_info {
-    my ($msg) = @_;
-    chomp $msg;
-    print "$msg\n";
-    syslog('info', '%s', $msg);
-}
-
-sub log_warn {
-    my ($msg) = @_;
-    chomp $msg;
-    print STDERR "$msg\n";
-    syslog('warning', '%s', $msg);
-}
-
-sub log_err {
-    my ($msg) = @_;
-    chomp $msg;
-    print STDERR "$msg\n";
-    syslog('err', '%s', $msg);
-}
-
-my $http = HTTP::Tiny->new(
-    verify_SSL => 0,
-    default_headers => {
-        'Content-Type'  => 'application/json-rpc',
-        'Authorization' => "Bearer $API_TOKEN",
-    }
-);
-
-sub zabbix_api {
-    my ($method, $params) = @_;
-
-    my $payload = {
-        jsonrpc => "2.0",
-        method  => $method,
-        params  => $params,
-        id      => 1,
-    };
-
-    my $json_data = encode_json($payload);
-
-    my $response = $http->post($ZABBIX_URL, {
-        content => $json_data
-    });
-
-    unless ($response->{success}) {
-        my $err = "HTTP Error: $response->{status} - $response->{reason}\nDetails: $response->{content}";
-        log_err($err);
-        die "$err\n";
-    }
-
-    my $result = decode_json($response->{content});
-
-    if (exists $result->{error}) {
-        my $err_msg = $result->{error}->{message} || 'Unknown error';
-        my $err_data = $result->{error}->{data} || 'No details';
-        my $err = "API Error: $err_msg - $err_data";
-        log_err($err);
-        die "$err\n";
-    }
-
-    return $result->{result};
-}
+# Item management script; empty value in the config means "next to this script"
+my $ITEMS_SCRIPT_PATH = as_conf('HOSTS_ITEMS_SCRIPT', '') || as_dir() . "/manage_dependent_items.pl";
 
 # Check arguments
 unless (@ARGV == 2) {
@@ -115,13 +45,14 @@ my $search_params = {
     selectTags => "extend",
     tags       => [
         {
-            tag      => "parent",
+            tag      => $PARENT_TAG,
             value    => $root_hostname,
             operator => 0
         }
     ]
 };
 
+log_debug("Looking for hosts with tag $PARENT_TAG=$root_hostname");
 my $immediate_children = zabbix_api("host.get", $search_params);
 
 unless (@$immediate_children) {
@@ -146,7 +77,7 @@ while (my $current_parent_name = shift @queue) {
         selectTags => "extend",
         tags       => [
             {
-                tag      => "parent",
+                tag      => $PARENT_TAG,
                 value    => $current_parent_name,
                 operator => 0
             }
@@ -180,23 +111,23 @@ foreach my $target (@all_targets) {
     my $hostname = $target->{host};
     my @current_tags = @{ $target->{tags} || [] };
 
-    # Check if the host has the parent_down tag
-    my $has_parent_down = grep { $_->{tag} eq 'parent_down' } @current_tags;
+    # Check if the host has the "parent down" tag
+    my $has_parent_down = grep { $_->{tag} eq $PARENT_DOWN_TAG } @current_tags;
 
-    # IF we are trying to ENABLE the host (OK), but it doesn't have the parent_down tag -> SKIP
+    # IF we are trying to ENABLE the host (OK), but it doesn't have that tag -> SKIP
     if ($new_status == 0 && !$has_parent_down) {
-        log_info("  -> SKIPPED host: $hostname (ID: $hostid). No 'parent_down' tag found.");
+        log_info("  -> SKIPPED host: $hostname (ID: $hostid). No '$PARENT_DOWN_TAG' tag found.");
         next;
     }
 
-    # STEP A: Remove the parent_down tag and clean tags from the 'automatic' service field
+    # STEP A: Remove the "parent down" tag and clean tags from the 'automatic' service field
     my @clean_tags = map {
         { tag => $_->{tag}, value => $_->{value} // '' }
-    } grep { $_->{tag} ne 'parent_down' } @current_tags;
+    } grep { $_->{tag} ne $PARENT_DOWN_TAG } @current_tags;
 
-    # STEP B: If we are DISABLING the host (PROBLEM), add the parent_down=1 tag
+    # STEP B: If we are DISABLING the host (PROBLEM), add the "parent down" tag
     if ($new_status == 1) {
-        push @clean_tags, { tag => 'parent_down', value => '1' };
+        push @clean_tags, { tag => $PARENT_DOWN_TAG, value => '1' };
     }
 
     my $update_params = {
@@ -210,9 +141,9 @@ foreach my $target (@all_targets) {
         zabbix_api("host.update", $update_params);
 
         if ($new_status == 1) {
-            log_info("  -> DISABLED host: $hostname (ID: $hostid) [added parent_down=1]");
+            log_info("  -> DISABLED host: $hostname (ID: $hostid) [added $PARENT_DOWN_TAG=1]");
         } else {
-            log_info("  -> ENABLED host: $hostname (ID: $hostid) [removed parent_down]");
+            log_info("  -> ENABLED host: $hostname (ID: $hostid) [removed $PARENT_DOWN_TAG]");
 
             # 2. CALL THE SCRIPT TO ENABLE ITEMS
             # We call manage_dependent_items.pl with arguments: <hostname> OK
@@ -232,7 +163,7 @@ foreach my $target (@all_targets) {
                 }
             } else {
                 log_warn("  -> Items script not found or not executable at '$ITEMS_SCRIPT_PATH'.");
-                log_warn("  -> Please update \$ITEMS_SCRIPT_PATH in this script or make the file executable.");
+                log_warn("  -> Please set HOSTS_ITEMS_SCRIPT in alertscripts.conf or make the file executable.");
             }
         }
     };
@@ -243,4 +174,3 @@ foreach my $target (@all_targets) {
 }
 
 log_info("Done.");
-closelog();

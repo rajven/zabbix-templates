@@ -1,102 +1,33 @@
 #!/usr/bin/env perl
 use strict;
 use warnings;
-use HTTP::Tiny;
-use JSON;
+use FindBin qw($RealBin);
+use lib "$RealBin/lib";
 use File::Path qw(make_path);
-use Sys::Syslog qw(:standard :macros);
+use AlertScripts::Common;
 
-# ================= SETTINGS =================
-my $ZABBIX_URL = "https://zabbix.example.com/api_jsonrpc.php";
-
-# Zabbix API token
-my $API_TOKEN = "TOKEN";
+# All settings live in the shared config: /etc/zabbix/alertscripts.conf
+as_init('manage_dependent_items');
 
 # Item name to check for ICMP monitoring presence on the host
-my $ICMP_ITEM_NAME = "ICMP ping";
+my $ICMP_ITEM_NAME = as_conf('ITEMS_ICMP_ITEM_NAME');
 
 # Regular expression to skip all ICMP items during processing
-my $ICMP_SKIP_PATTERN = qr/^ICMP/i;
+my $ICMP_SKIP_RE = as_conf('ITEMS_ICMP_SKIP_PATTERN');
+my $ICMP_SKIP_PATTERN = qr/$ICMP_SKIP_RE/i;
 
 # Directory to store lists of disabled items
-my $STATE_DIR = "/var/lib/zabbix/disabled_items";
-# =============================================
+my $STATE_DIR = as_conf('ITEMS_STATE_DIR');
 
-# Initialize syslog
-openlog('manage_dependent_items', 'ndelay,pid', 'local0');
-
-# Logging helper functions
-sub log_info {
-    my ($msg) = @_;
-    chomp $msg;
-    print "$msg\n";
-    syslog('info', '%s', $msg);
-}
-
-sub log_warn {
-    my ($msg) = @_;
-    chomp $msg;
-    print STDERR "$msg\n";
-    syslog('warning', '%s', $msg);
-}
-
-sub log_err {
-    my ($msg) = @_;
-    chomp $msg;
-    print STDERR "$msg\n";
-    syslog('err', '%s', $msg);
-}
+# Host tag that marks the host itself as down
+my $HOST_DOWN_TAG = as_conf('ITEMS_HOST_DOWN_TAG');
 
 # Create the directory if it doesn't exist
 unless (-d $STATE_DIR) {
     make_path($STATE_DIR) or do {
-        my $err = "Cannot create directory $STATE_DIR: $!";
-        log_err($err);
-        die "$err\n";
+        log_err("Cannot create directory $STATE_DIR: $!");
+        die "Cannot create directory $STATE_DIR: $!\n";
     };
-}
-
-my $http = HTTP::Tiny->new(
-    verify_SSL => 0,
-    default_headers => {
-        'Content-Type'  => 'application/json-rpc',
-        'Authorization' => "Bearer $API_TOKEN",
-    }
-);
-
-sub zabbix_api {
-    my ($method, $params) = @_;
-
-    my $payload = {
-        jsonrpc => "2.0",
-        method  => $method,
-        params  => $params,
-        id      => 1,
-    };
-
-    my $json_data = encode_json($payload);
-
-    my $response = $http->post($ZABBIX_URL, {
-        content => $json_data
-    });
-
-    unless ($response->{success}) {
-        my $err = "HTTP Error: $response->{status} - $response->{reason}\nDetails: $response->{content}";
-        log_err($err);
-        die "$err\n";
-    }
-
-    my $result = decode_json($response->{content});
-
-    if (exists $result->{error}) {
-        my $err_msg = $result->{error}->{message} || 'Unknown error';
-        my $err_data = $result->{error}->{data} || 'No details';
-        my $err = "API Error: $err_msg - $err_data";
-        log_err($err);
-        die "$err\n";
-    }
-
-    return $result->{result};
 }
 
 # Check arguments
@@ -140,35 +71,36 @@ unless (@$host_res) {
 my $hostid = $host_res->[0]->{hostid};
 my $host_name = $host_res->[0]->{host};
 
-# === UPDATING host_down TAG FOR THE HOST ===
-log_info("Updating host_down tag for host '$host_name' (ID: $hostid)...");
+# === UPDATING THE "HOST DOWN" TAG FOR THE HOST ===
+log_info("Updating $HOST_DOWN_TAG tag for host '$host_name' (ID: $hostid)...");
 
 my @current_tags = @{ $host_res->[0]->{tags} || [] };
 
-# Remove the old host_down tag and clean up service fields (automatic, etc.)
+# Remove the old tag and clean up service fields (automatic, etc.)
 my @clean_tags = map {
     { tag => $_->{tag}, value => $_->{value} // '' }
-} grep { $_->{tag} ne 'host_down' } @current_tags;
+} grep { $_->{tag} ne $HOST_DOWN_TAG } @current_tags;
 
-# Add the new host_down tag with value 1 (PROBLEM) or 0 (OK)
+# Add the tag with value 1 (PROBLEM) or 0 (OK)
 my $host_down_value = $new_status; # 1 for PROBLEM, 0 for OK
-push @clean_tags, { tag => 'host_down', value => "$host_down_value" };
+push @clean_tags, { tag => $HOST_DOWN_TAG, value => "$host_down_value" };
 
 eval {
     zabbix_api("host.update", {
         hostid => $hostid,
         tags   => \@clean_tags
     });
-    log_info("  -> Updated host_down=$host_down_value for host: $host_name");
+    log_info("  -> Updated $HOST_DOWN_TAG=$host_down_value for host: $host_name");
 };
 
 if ($@) {
-    log_warn("  -> FAILED to update host_down tag for host: $host_name. Error: $@");
+    log_warn("  -> FAILED to update $HOST_DOWN_TAG tag for host: $host_name. Error: $@");
     log_info("Continuing with items processing...");
 }
 
 # Path to the state file for this host
 my $state_file = "$STATE_DIR/host_${hostid}.json";
+log_debug("Host: $host_name (ID: $hostid), status: " . ($new_status ? 'PROBLEM' : 'OK') . ", state: $state_file");
 
 # 1. Check for the presence of the "ICMP ping" item on this host
 my $icmp_check = zabbix_api("item.get", {
@@ -231,7 +163,7 @@ if ($new_status == 1) {
             log_err($err);
             die "$err\n";
         };
-        print $fh encode_json(\@disabled_items);
+        print $fh as_json_encode(\@disabled_items);
         close $fh;
         log_info("Saved " . scalar(@disabled_items) . " disabled items to $state_file");
     }
@@ -256,7 +188,7 @@ if ($new_status == 1) {
     my $json_content = do { local $/; <$fh> };
     close $fh;
 
-    my $disabled_items = decode_json($json_content);
+    my $disabled_items = as_json_decode($json_content);
 
     my $enabled_count = 0;
     foreach my $item_info (@$disabled_items) {
@@ -289,4 +221,3 @@ if ($new_status == 1) {
 }
 
 log_info("Done.");
-closelog();
